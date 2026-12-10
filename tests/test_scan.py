@@ -240,3 +240,28 @@ def test_quota_pendant_notation(conn, profil):
     n = NoteurLot(exception=QuotaAtteint("quota"))
     r = scan_lot(conn, profil, [SourceOK(offres_n(20))], n)
     assert n.lots == [15] and r.quota_atteint and r.notees == 0
+
+
+def test_scan_enrichit_avant_les_filtres(conn, profil):
+    stage = Offre("ok", "9", "https://o/9", "Stage développeur python", "Ville : Lyon", entreprise="ACME")
+    cdi = Offre("ok", "10", "https://o/10", "Développeur Python", "Type de contrat : CDI\nVille : Lyon\nentre 40K€ et 45K€",
+                entreprise="Beta")
+    scan(conn, profil, [SourceOK([stage, cdi])], Noteur())
+    ecartee = lister_ecartees(conn)[0]
+    assert ecartee["contrat"] == "STAGE" and "Contrat STAGE non recherché" in ecartee["raisons_rejet"]
+    retenue = lister_offres(conn)[0]
+    assert (retenue["contrat"], retenue["lieu"], retenue["salaire_min"], retenue["salaire_max"]) == ("CDI", "Lyon", 40000, 45000)
+
+
+def test_scan_rattrape_les_offres_deja_en_base(conn, profil):
+    from candidatures.db import enregistrer_offre, marquer_filtre
+    for sid, desc in [("a", "Type de contrat : Alternance"), ("b", "Type de contrat : CDI\n Ville : Lyon\n 50 k€")]:
+        id_, _ = enregistrer_offre(conn, Offre("ok", sid, f"https://o/{sid}", "Développeur Python", desc,
+                                               entreprise=f"E{sid}"), None, 1)
+        marquer_filtre(conn, id_, [])
+    scan(conn, profil, [], Noteur())
+    a = conn.execute("SELECT * FROM offres WHERE source_id='a'").fetchone()
+    b = conn.execute("SELECT * FROM offres WHERE source_id='b'").fetchone()
+    assert a["contrat"] == "ALTERNANCE" and a["etat_filtre"] == "ecartee"
+    assert "Contrat ALTERNANCE non recherché" in a["raisons_rejet"]
+    assert (b["contrat"], b["lieu"], b["salaire_min"], b["etat_filtre"]) == ("CDI", "Lyon", 50000, "retenue")

@@ -58,6 +58,9 @@ Consignes :
 - `resume` : une seule phrase, en français.
 - `points_forts` et `manques` : 0 à 4 éléments courts chacun, en français.
 - N'invente aucune information absente de l'offre ; si une information manque (salaire, télétravail…), ne la compte ni pour ni contre.
+- `contrat`, `lieu`, `salaire` : recopie ce que l'offre indique (intitulé ou texte), sinon null.
+  `contrat` vaut CDI, CDD, STAGE, ALTERNANCE, INTERIM ou FREELANCE ; `lieu` est une ville ou une région courte ;
+  `salaire` est un texte court tel qu'écrit (ex. « 45-55 k€/an », « 1 300 €/mois »).
 
 ## Postes visés
 {postes}
@@ -132,6 +135,9 @@ class NoteOffre(BaseModel):
     resume: str
     points_forts: list[str]
     manques: list[str]
+    contrat: str | None = None
+    lieu: str | None = None
+    salaire: str | None = None
 
 
 class NotesLot(BaseModel):
@@ -154,4 +160,5 @@ def noter_lot_claude_code(modele: str, systeme: str, offres: list, appeler=None)
     retenues = [n for n in lot.notes if n.id in ids]
     part = cout / len(retenues) if retenues else 0.0
     return {n.id: (Notation(score=max(0, min(100, n.score)), resume=n.resume, points_forts=n.points_forts,
-                            manques=n.manques), part) for n in retenues}
+                            manques=n.manques, contrat=n.contrat, lieu=n.lieu, salaire=n.salaire), part)
+            for n in retenues}

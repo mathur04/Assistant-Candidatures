@@ -166,9 +166,14 @@ def nb_notations_du_jour(conn, jour: date) -> int:
 
 
 def lister_offres(conn, statut: Statut | None = None, score_min: int | None = None,
-                  source: str | None = None, depuis: date | None = None, tri: str = "score") -> list[sqlite3.Row]:
+                  source: str | None = None, depuis: date | None = None, tri: str = "score",
+                  contrat: str | None = None) -> list[sqlite3.Row]:
     req = "SELECT * FROM offres WHERE etat_filtre='retenue' AND doublon_de IS NULL"
     params: list = []
+    if contrat:  # contrat de l'offre, ou relevé par Claude quand la source ne le donne pas
+        req += (" AND (contrat=? OR (contrat='INCONNU' AND json_valid(notation_json) "
+                "AND upper(json_extract(notation_json, '$.contrat'))=?))")
+        params += [contrat, contrat]
     if statut is not None:
         req += " AND statut=?"
         params.append(str(statut))

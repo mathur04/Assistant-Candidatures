@@ -1,27 +1,91 @@
-{% extends "base.html" %}{% from "_score.html" import score %}
+{% extends "base.html" %}{% from "_score.html" import score, jauge, puces %}
 {% block contenu %}
+<style>
+.entete{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 16px;margin-bottom:16px}
+.filtres{display:flex;flex-wrap:wrap;gap:12px 16px;align-items:end;margin-bottom:22px}
+.filtres label{display:flex;flex-direction:column;gap:4px;font-size:.85rem;color:var(--doux)}
+.filtres .recherche{flex:1 1 220px}.filtres .recherche input{width:100%}
+.segments{display:flex;border:1px solid var(--trait);border-radius:999px;overflow:hidden;background:var(--carte)}
+.segments label{flex-direction:row;color:var(--encre);font-size:.9rem}
+.segments input{position:absolute;opacity:0;pointer-events:none}
+.segments span{padding:7px 14px;cursor:pointer;border-left:1px solid var(--trait)}
+.segments label:first-child span{border-left:0}
+.segments input:checked+span{background:var(--accent);color:var(--carte);font-weight:700}
+.segments input:focus-visible+span{outline:3px solid var(--accent);outline-offset:-3px}
+details.plus{flex-basis:100%}details.plus summary{cursor:pointer;color:var(--doux);font-size:.9rem}
+details.plus[open]>div{display:flex;flex-wrap:wrap;gap:12px 16px;margin-top:10px}
+
+.offre{display:grid;grid-template-columns:44px 1fr;gap:0 16px;background:var(--carte);border:1px solid var(--trait);
+  border-radius:12px;padding:16px 18px 14px 14px;margin-bottom:12px}
+.offre.traitee{opacity:.72}
+.jauge{position:relative;width:44px;height:64px;border-radius:8px;background:var(--puce);overflow:hidden;align-self:start}
+.jauge-remplie{position:absolute;left:0;right:0;bottom:0;height:var(--p);background:currentColor;opacity:.25;
+  border-top:3px solid currentColor}
+.jauge-chiffre{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:1.15rem;
+  font-variant-numeric:tabular-nums}
+.j-bon{color:var(--bon)}.j-moyen{color:var(--moyen)}.j-faible{color:var(--faible)}.j-vide{color:var(--doux)}
+.offre h2{font-size:1.08rem;line-height:1.35;margin:0}
+.offre h2 a{color:var(--encre);text-decoration:none}.offre h2 a:hover{text-decoration:underline}
+.offre .societe{margin:2px 0 0;color:var(--doux)}
+.offre .resume{margin:10px 0 0;max-width:72ch}
+.offre .aussi{margin:6px 0 0;font-size:.9rem;color:var(--doux)}
+.offre .pied{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin-top:12px}
+.offre .pied .quand{margin-right:auto;font-size:.88rem;color:var(--doux)}
+.offre .pied form{display:flex;gap:6px;flex-wrap:wrap}
+.offre .pied button{font-size:.82rem;padding:4px 10px}
+@media (max-width:560px){.offre{grid-template-columns:1fr}.jauge{width:100%;height:34px;margin-bottom:10px}
+  .jauge-remplie{top:0;right:auto;height:100%;width:var(--p);border-top:0;border-right:3px solid currentColor}}
+</style>
+
+<div class="entete">
+  <h1>Vos offres</h1>
+  <span class="doux">{{ nb_offres }} offre{{ 's' if nb_offres > 1 }}{% if nb_nouvelles %}, dont {{ nb_nouvelles }} arrivée{{ 's' if nb_nouvelles > 1 }} ces dernières 24 h{% endif %}</span>
+</div>
+
 <form class="filtres" method="get">
-  <label>Statut<br><select name="statut"><option value="">Tous</option>{% for k, v in libelles_statut.items() %}<option value="{{ k }}" {{ 'selected' if filtres.statut == k }}>{{ v }}</option>{% endfor %}</select></label>
-  <label>Score min.<br><input name="score_min" type="number" min="0" max="100" value="{{ filtres.score_min }}" style="width:6em"></label>
-  <label>Source<br><select name="source"><option value="">Toutes</option>{% for s in sources %}<option {{ 'selected' if filtres.source == s }}>{{ s }}</option>{% endfor %}</select></label>
-  <label>Depuis<br><input name="depuis" type="date" value="{{ filtres.depuis }}"></label>
-  <label>Tri<br><select name="tri"><option value="score">Score</option><option value="date" {{ 'selected' if filtres.tri == 'date' }}>Plus récentes</option></select></label>
-  <button>Filtrer</button> <a href="/">Réinitialiser</a>
+  <div class="segments" role="radiogroup" aria-label="Type de contrat">
+    {% for cle, libelle in [("", "Tous"), ("STAGE", "Stage"), ("CDI", "CDI"), ("CDD", "CDD")] %}
+    <label><input type="radio" name="contrat" value="{{ cle }}" {{ 'checked' if filtres.contrat == cle }} onchange="this.form.submit()"><span>{{ libelle }}</span></label>
+    {% endfor %}
+  </div>
+  <label class="recherche">Rechercher<input type="search" name="q" value="{{ filtres.q }}" placeholder="Mot de l'intitulé, entreprise ou ville"></label>
+  <label>Statut<select name="statut" onchange="this.form.submit()"><option value="">Tous</option>{% for k, v in libelles_statut.items() %}<option value="{{ k }}" {{ 'selected' if filtres.statut == k }}>{{ v }}</option>{% endfor %}</select></label>
+  <label>Trier par<select name="tri" onchange="this.form.submit()"><option value="score">Meilleur score</option><option value="date" {{ 'selected' if filtres.tri == 'date' }}>Plus récentes</option></select></label>
+  <button class="principal">Filtrer</button>
+  <details class="plus" {{ 'open' if filtres.score_min or filtres.source or filtres.depuis }}>
+    <summary>Plus de filtres</summary>
+    <div>
+      <label>Score minimum<input name="score_min" type="number" min="0" max="100" value="{{ filtres.score_min }}" style="width:7em"></label>
+      <label>Source<select name="source"><option value="">Toutes</option>{% for s in sources %}<option {{ 'selected' if filtres.source == s }}>{{ s }}</option>{% endfor %}</select></label>
+      <label>Détectées depuis le<input name="depuis" type="date" value="{{ filtres.depuis }}"></label>
+      <a class="bouton" href="/" style="align-self:end">Tout réinitialiser</a>
+    </div>
+  </details>
 </form>
-{% if not offres %}<p class="doux">Aucune offre pour ces filtres.</p>{% else %}
-<table>
-<tr><th>Score</th><th>Offre</th><th>Lieu</th><th>Contrat</th><th>Source</th><th>Détectée</th><th>Statut</th></tr>
-{% for o in offres %}
-<tr>
-  <td>{{ score(o.score) }}</td>
-  <td><a href="/offre/{{ o.id }}">{{ o.intitule }}</a>{% if o.date_detection >= seuil_nouveau %}<span class="badge">nouvelle</span>{% endif %}<br><span class="doux">{{ o.entreprise or "Entreprise non communiquée" }}</span>
-    {% if o.notation_json %}<br><span class="doux">{{ (o.notation_json|json).resume }}</span>{% endif %}</td>
-  <td>{{ o.lieu or "—" }}{% if not o.lieu_verifie %}<br><span class="doux">lieu non vérifié</span>{% endif %}</td>
-  <td>{{ o.contrat }}</td>
-  <td class="doux">{{ o.source }}</td>
-  <td class="doux">{{ o.date_detection[:10] }}</td>
-  <td>{{ libelles_statut[o.statut] }}</td>
-</tr>
+
+{% if not cartes %}
+<div class="carte"><p style="margin:0">Aucune offre ne correspond à ces filtres. <a href="/">Afficher toutes les offres</a> ou lancez un scan avec <code>uv run candidatures scan</code>.</p></div>
+{% else %}
+{% for c in cartes %}{% set o = c.offre %}{% set n = o.notation_json|json %}
+<article class="offre {{ 'traitee' if o.statut in ('ignoree',) }}">
+  {{ jauge(o.score) }}
+  <div>
+    <h2><a href="/offre/{{ o.id }}">{{ o.intitule }}</a>{% if o.date_detection >= seuil_nouveau %}<span class="badge">nouvelle</span>{% endif %}</h2>
+    <p class="societe">{{ o.entreprise or "Entreprise non communiquée" }}</p>
+    {{ puces(c.infos) }}
+    {% if n.resume %}<p class="resume">{{ n.resume }}</p>{% elif o.score is none %}<p class="resume doux">{{ score(none) }} : Claude la notera au prochain scan.</p>{% endif %}
+    {% if c.autres %}<p class="aussi">Aussi à : {{ c.autres_lieux|join(", ") if c.autres_lieux else (c.autres|length ~ " autre" ~ ("s" if c.autres|length > 1) ~ " annonce" ~ ("s" if c.autres|length > 1) ~ " identique" ~ ("s" if c.autres|length > 1)) }}</p>{% endif %}
+    <div class="pied">
+      <span class="quand">Détectée {{ o.date_detection|il_y_a }}</span>
+      <form method="post" action="/offre/{{ o.id }}/statut" aria-label="Statut de l'offre">
+        {% for k, v in [("interesse", "Intéressé"), ("postule", "Postulé"), ("ignoree", "Ignorer")] %}
+        <button name="statut" value="{{ k }}" class="{{ 'actif' if o.statut == k }}" {{ 'aria-pressed=true' if o.statut == k }}>{{ v }}</button>
+        {% endfor %}
+        {% if o.statut != 'nouvelle' %}<button name="statut" value="nouvelle">Annuler</button>{% endif %}
+      </form>
+    </div>
+  </div>
+</article>
 {% endfor %}
-</table>{% endif %}
+{% endif %}
 {% endblock %}

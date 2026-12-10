@@ -53,3 +53,7 @@ class Notation(BaseModel):
     resume: str
     points_forts: list[str]
     manques: list[str]
+    # Lus par Claude dans l'offre quand la source ne les donne pas (affichage seulement).
+    contrat: str | None = None
+    lieu: str | None = None
+    salaire: str | None = None

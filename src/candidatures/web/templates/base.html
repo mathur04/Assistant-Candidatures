@@ -3,28 +3,70 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Assistant Candidatures</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet">
 <style>
-:root{--fond:#f7f7f5;--carte:#fff;--texte:#1d1d1f;--doux:#6b6b70;--bord:#e3e3e0;--accent:#2f5bd3;--bon:#1f8a4c;--moyen:#b7791f;--faible:#b23b3b}
-@media (prefers-color-scheme:dark){:root{--fond:#141416;--carte:#1d1d20;--texte:#ececef;--doux:#9a9aa2;--bord:#2e2e33;--accent:#7b9cff;--bon:#4cc38a;--moyen:#e0a84a;--faible:#ef6b6b}}
-*{box-sizing:border-box}body{margin:0;background:var(--fond);color:var(--texte);font:15px/1.5 -apple-system,system-ui,sans-serif}
-header{display:flex;gap:20px;align-items:center;padding:14px 24px;border-bottom:1px solid var(--bord);background:var(--carte)}
-header b{margin-right:auto}a{color:var(--accent);text-decoration:none}a:hover{text-decoration:underline}
-main{max-width:1100px;margin:0 auto;padding:20px 16px}
-table{width:100%;border-collapse:collapse;background:var(--carte);border:1px solid var(--bord);border-radius:8px;overflow:hidden}
-th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--bord);vertical-align:top}th{font-size:12px;color:var(--doux);text-transform:uppercase;letter-spacing:.04em}
-.score{font-weight:700;font-variant-numeric:tabular-nums;min-width:2.5em;display:inline-block}
-.s-bon{color:var(--bon)}.s-moyen{color:var(--moyen)}.s-faible{color:var(--faible)}
-.doux{color:var(--doux);font-size:13px}.carte{background:var(--carte);border:1px solid var(--bord);border-radius:8px;padding:16px;margin-bottom:16px}
-form.filtres{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:16px;align-items:end}
-input,select,button{font:inherit;padding:5px 8px;border:1px solid var(--bord);border-radius:6px;background:var(--carte);color:var(--texte)}
-button{cursor:pointer}button.actif{border-color:var(--accent);color:var(--accent)}
-.badge{display:inline-block;font-size:11px;padding:1px 6px;border-radius:10px;background:var(--accent);color:var(--carte);margin-left:6px;vertical-align:middle}
+:root{
+  --fond:#f1f4f2;--carte:#ffffff;--encre:#1a2726;--doux:#5b6a68;--trait:#d5ddd9;--puce:#e6ece9;
+  --accent:#0e6a66;--accent-fond:#dcefed;--signal:#f2c14e;--signal-encre:#4a3500;
+  --bon:#1d7a4f;--moyen:#b07414;--faible:#a33a3a;--vide:#c9d2ce;
+  --stage:#5a3fa0;--stage-fond:#ece6f8;
+}
+@media (prefers-color-scheme:dark){:root{
+  --fond:#121a19;--carte:#1a2423;--encre:#e7eeec;--doux:#9aaba8;--trait:#2c3a38;--puce:#243130;
+  --accent:#5cc2bb;--accent-fond:#173634;--signal:#f2c14e;--signal-encre:#2a1e00;
+  --bon:#4fc489;--moyen:#e3a648;--faible:#ef7a7a;--vide:#33423f;
+  --stage:#b9a2f0;--stage-fond:#2b2440;
+}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--fond);color:var(--encre);font:16px/1.55 "Atkinson Hyperlegible",-apple-system,system-ui,sans-serif}
+a{color:var(--accent)}a:hover{text-decoration-thickness:2px}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px;border-radius:4px}
+header{background:var(--carte);border-bottom:1px solid var(--trait)}
+header nav{max-width:980px;margin:0 auto;padding:12px 16px;display:flex;flex-wrap:wrap;gap:4px 18px;align-items:center}
+header .nom{font-weight:700;margin-right:auto;color:var(--encre);text-decoration:none}
+header nav a.onglet{color:var(--doux);text-decoration:none;padding:6px 2px;border-bottom:3px solid transparent}
+header nav a.onglet[aria-current=page]{color:var(--encre);border-bottom-color:var(--accent);font-weight:700}
+main{max-width:980px;margin:0 auto;padding:24px 16px 64px}
+h1{font-size:1.6rem;line-height:1.25;margin:0 0 4px}
+h2{font-size:1.15rem;margin:28px 0 10px}
+.doux{color:var(--doux)}
+input,select,button{font:inherit;color:var(--encre)}
+input[type=search],input[type=number],input[type=date],input[type=text],input[type=url],select{
+  padding:8px 10px;border:1px solid var(--trait);border-radius:8px;background:var(--carte)}
+button,.bouton{cursor:pointer;padding:6px 12px;border:1px solid var(--trait);border-radius:999px;background:var(--carte);
+  text-decoration:none;display:inline-block;font-size:.9rem;color:var(--encre)}
+button:hover,.bouton:hover{border-color:var(--accent)}
+button.principal{background:var(--accent);border-color:var(--accent);color:var(--carte);font-weight:700}
+button.actif{background:var(--accent-fond);border-color:var(--accent);color:var(--accent);font-weight:700}
+.carte{background:var(--carte);border:1px solid var(--trait);border-radius:12px;padding:18px 20px;margin-bottom:16px}
+table{width:100%;border-collapse:collapse;background:var(--carte);border:1px solid var(--trait);border-radius:12px;overflow:hidden}
+th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--trait);vertical-align:top}
+th{font-size:.85rem;color:var(--doux);font-weight:700}
 section{margin-bottom:28px}
-.statuts{display:flex;gap:8px;flex-wrap:wrap}.description{white-space:pre-wrap}
+.filtres{display:flex;flex-wrap:wrap;gap:10px;align-items:end;margin-bottom:16px}
+.statuts{display:flex;gap:8px;flex-wrap:wrap}
+.badge{display:inline-block;font-size:.75rem;font-weight:700;padding:1px 8px;border-radius:999px;background:var(--signal);
+  color:var(--signal-encre);margin-left:8px;vertical-align:2px}
+/* Puces d'information : contrat, lieu, salaire */
+.infos{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 0;padding:0;list-style:none}
+.infos li{font-size:.88rem;padding:2px 10px;border-radius:6px;background:var(--puce)}
+.infos .contrat{font-weight:700;background:var(--accent-fond);color:var(--accent)}
+.infos .contrat-STAGE{background:var(--stage-fond);color:var(--stage)}
+.infos .inconnu{background:none;border:1px dashed var(--trait);color:var(--doux)}
+.score{font-weight:700;font-variant-numeric:tabular-nums}
+.s-bon{color:var(--bon)}.s-moyen{color:var(--moyen)}.s-faible{color:var(--faible)}
 </style>
 </head>
 <body>
-<header><b>Assistant Candidatures</b><a href="/">Offres</a><a href="/ecartees">Écartées</a><a href="/entreprises">Entreprises</a><a href="/scan">Dernier scan</a></header>
+{% set chemin = request.url.path %}
+<header><nav aria-label="Navigation principale">
+  <a class="nom" href="/">Assistant Candidatures</a>
+  <a class="onglet" href="/" {{ 'aria-current=page' if chemin == '/' or chemin.startswith('/offre') }}>Offres</a>
+  <a class="onglet" href="/ecartees" {{ 'aria-current=page' if chemin == '/ecartees' }}>Écartées</a>
+  <a class="onglet" href="/entreprises" {{ 'aria-current=page' if chemin == '/entreprises' }}>Entreprises</a>
+  <a class="onglet" href="/scan" {{ 'aria-current=page' if chemin == '/scan' }}>Dernier scan</a>
+</nav></header>
 <main>{% block contenu %}{% endblock %}</main>
 </body>
 </html>

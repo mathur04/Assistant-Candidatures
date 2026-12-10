@@ -188,3 +188,23 @@ def test_systeme_mentionne_stage(profil):
 
 def test_systeme_sans_stage_inchange(profil):
     assert "Stage recherché" not in construire_systeme(profil, "cv")
+
+
+def test_lot_recopie_contrat_lieu_salaire():
+    from candidatures.notation import NoteOffre, noter_lot_claude_code
+    n = NoteOffre(id=1, score=60, resume="r", points_forts=[], manques=[], contrat="STAGE", lieu="Lyon",
+                  salaire="1 300 €/mois")
+    r = noter_lot_claude_code("m", "s", lignes(1), appeler=faux_appeler([n]))
+    notation = r[1][0]
+    assert (notation.contrat, notation.lieu, notation.salaire) == ("STAGE", "Lyon", "1 300 €/mois")
+
+
+def test_champs_infos_facultatifs():
+    from candidatures.modeles import Notation
+    n = Notation.model_validate_json('{"score": 5, "resume": "r", "points_forts": [], "manques": []}')
+    assert n.contrat is None and n.lieu is None and n.salaire is None
+
+
+def test_systeme_demande_contrat_lieu_salaire(profil):
+    s = construire_systeme(profil, "cv")
+    assert "`contrat`" in s and "`lieu`" in s and "`salaire`" in s

@@ -1,1 +1,14 @@
 {% macro score(v) %}{% if v is none %}<span class="doux">en attente de notation</span>{% else %}<span class="score {{ 's-bon' if v >= 70 else ('s-moyen' if v >= 40 else 's-faible') }}">{{ v }}</span>{% endif %}{% endmacro %}
+
+{% macro jauge(v) %}{# Jauge verticale : la hauteur et la couleur suivent le score #}
+<div class="jauge {{ 'j-vide' if v is none else ('j-bon' if v >= 70 else ('j-moyen' if v >= 40 else 'j-faible')) }}"
+     role="img" aria-label="{{ 'Pas encore noté' if v is none else 'Score ' ~ v ~ ' sur 100' }}">
+  <span class="jauge-remplie" style="--p:{{ 0 if v is none else v }}%"></span>
+  <b class="jauge-chiffre">{{ '–' if v is none else v }}</b>
+</div>{% endmacro %}
+
+{% macro puces(i) %}<ul class="infos">
+  {% if i.contrat %}<li class="contrat contrat-{{ i.contrat_cle }}">{{ i.contrat }}</li>{% else %}<li class="inconnu">Contrat non précisé</li>{% endif %}
+  {% if i.lieu %}<li>{{ i.lieu }}</li>{% else %}<li class="inconnu">Lieu non précisé</li>{% endif %}
+  {% if i.salaire %}<li>{{ i.salaire }}</li>{% endif %}
+</ul>{% endmacro %}

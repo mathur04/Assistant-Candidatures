@@ -1,17 +1,49 @@
-{% extends "base.html" %}{% from "_score.html" import score %}
+{% extends "base.html" %}{% from "_score.html" import score, jauge, puces %}
 {% block contenu %}
+<style>
+.retour{display:inline-block;margin-bottom:14px}
+.tete{display:grid;grid-template-columns:56px 1fr;gap:0 18px}
+.tete .jauge{position:relative;width:56px;height:80px;border-radius:10px;background:var(--puce);overflow:hidden}
+.tete .jauge-remplie{position:absolute;left:0;right:0;bottom:0;height:var(--p);background:currentColor;opacity:.25;border-top:3px solid currentColor}
+.tete .jauge-chiffre{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:1.35rem}
+.j-bon{color:var(--bon)}.j-moyen{color:var(--moyen)}.j-faible{color:var(--faible)}.j-vide{color:var(--doux)}
+.societe{margin:4px 0 0;color:var(--doux);font-size:1.05rem}
+.avis{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:16px}
+.avis h3{font-size:.95rem;margin:0 0 6px}.avis ul{margin:0;padding-left:1.2em}
+.avis .forts h3{color:var(--bon)}.avis .manques h3{color:var(--moyen)}
+.resume{font-size:1.05rem;margin:16px 0 0;max-width:72ch}
+.actions{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;margin-top:18px;padding-top:16px;border-top:1px solid var(--trait)}
+.liens a{margin-right:12px}
+.description{max-width:72ch}.description p{margin:0 0 .9em;white-space:pre-line}
+@media (max-width:560px){.tete{grid-template-columns:1fr}.tete .jauge{width:100%;height:34px;margin-bottom:10px}.avis{grid-template-columns:1fr}}
+</style>
+<a class="retour" href="/">Retour aux offres</a>
 <div class="carte">
-  <h2 style="margin-top:0">{{ score(o.score) }} {{ o.intitule }}</h2>
-  <div class="doux">{{ o.entreprise or "Entreprise non communiquée" }} · {{ o.lieu or "Lieu non précisé" }}{% if not o.lieu_verifie %} (lieu non vérifié){% endif %} · {{ o.contrat }}
-  {% if o.salaire_min or o.salaire_max %} · {{ o.salaire_min or "?" }} – {{ o.salaire_max or "?" }} € brut/an{% endif %}</div>
+  <div class="tete">
+    {{ jauge(o.score) }}
+    <div>
+      <h1>{{ o.intitule }}</h1>
+      <p class="societe">{{ o.entreprise or "Entreprise non communiquée" }}</p>
+      {{ puces(i) }}
+      <p class="doux" style="margin:8px 0 0;font-size:.9rem">Détectée {{ o.date_detection|il_y_a }}</p>
+    </div>
+  </div>
   {% if n %}
-  <p><b>{{ n.resume }}</b></p>
-  <p>✅ {{ n.points_forts|join(", ") or "—" }}<br>⚠️ {{ n.manques|join(", ") or "—" }}</p>
-  {% endif %}
-  <p>{% for src, url in urls %}<a href="{{ url|lien_sur }}" target="_blank" rel="noopener">Voir l'annonce ({{ src }})</a>{% if not loop.last %} · {% endif %}{% endfor %}</p>
-  <form method="post" action="/offre/{{ o.id }}/statut" class="statuts">
-    {% for k, v in libelles_statut.items() %}<button name="statut" value="{{ k }}" class="{{ 'actif' if o.statut == k }}">{{ v }}</button>{% endfor %}
-  </form>
+  <p class="resume">{{ n.resume }}</p>
+  <div class="avis">
+    <div class="forts"><h3>Points forts</h3>{% if n.points_forts %}<ul>{% for p in n.points_forts %}<li>{{ p }}</li>{% endfor %}</ul>{% else %}<p class="doux">Aucun relevé</p>{% endif %}</div>
+    <div class="manques"><h3>À vérifier</h3>{% if n.manques %}<ul>{% for p in n.manques %}<li>{{ p }}</li>{% endfor %}</ul>{% else %}<p class="doux">Rien de particulier</p>{% endif %}</div>
+  </div>
+  {% else %}<p class="resume">{{ score(none) }} : Claude la notera au prochain scan.</p>{% endif %}
+  <div class="actions">
+    <span class="liens">{% for src, url in urls %}<a href="{{ url|lien_sur }}" target="_blank" rel="noopener">Voir l'annonce ({{ src }})</a>{% endfor %}</span>
+    <form method="post" action="/offre/{{ o.id }}/statut" class="statuts" aria-label="Statut de l'offre">
+      {% for k, v in libelles_statut.items() %}<button name="statut" value="{{ k }}" class="{{ 'actif' if o.statut == k }}" {{ 'aria-pressed=true' if o.statut == k }}>{{ v }}</button>{% endfor %}
+    </form>
+  </div>
 </div>
-<div class="carte description">{{ o.description or "(aucune description)" }}</div>
+<div class="carte description">
+  <h2 style="margin-top:0">Annonce</h2>
+  {% for p in o.description|paragraphes %}<p>{{ p }}</p>{% else %}<p class="doux">Aucune description fournie par la source.</p>{% endfor %}
+</div>
 {% endblock %}

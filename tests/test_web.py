@@ -161,3 +161,51 @@ def test_badge_nouvelle_et_tri_date(client, settings):
     c.commit()
     t = client.get("/?tri=date").text
     assert t.index("Offre bas") < t.index("Offre haut")
+
+
+@pytest.fixture
+def client_infos(settings, offre):
+    c = connecter(settings.chemin_db)
+    e = debut_execution(c)
+    lignes = [("s1", "Stage ingénieur PV", "STAGE", "Lyon", 20000, 24000),
+              ("c1", "Ingénieur HTA", "CDI", "Grenoble", 27000, 33000),
+              ("c2", "Ingénieur HTA", "CDI", "Nantes", None, None),
+              ("i1", "Chargé d'affaires", "INCONNU", None, None, None)]
+    for sid, titre, contrat, lieu, smin, smax in lignes:
+        i, _ = enregistrer_offre(c, replace(offre, source_id=sid, intitule=titre, contrat=contrat, lieu=lieu,
+                                            salaire_min=smin, salaire_max=smax, entreprise="EDF"), None, e)
+        marquer_filtre(c, i, [])
+        if sid == "i1":
+            enregistrer_notation(c, i, Notation(score=50, resume="r", points_forts=[], manques=[], contrat="CDD",
+                                                lieu="Brest", salaire="40 k€"), 0)
+    c.close()
+    return TestClient(creer_app(settings))
+
+
+def test_carte_affiche_contrat_lieu_salaire(client_infos):
+    t = client_infos.get("/").text
+    assert "Stage" in t and "Grenoble" in t and "20–24 k€/an" in t
+    assert "Brest" in t and "40 k€" in t and "CDD" in t  # complétés par Claude
+    assert 'action="/offre/1/statut"' in t  # statut modifiable depuis la liste
+
+
+def test_offres_identiques_regroupees(client_infos):
+    t = client_infos.get("/").text
+    assert t.count(">Ingénieur HTA<") == 1 and "Aussi à" in t and "Nantes" in t
+
+
+def test_filtre_contrat(client_infos):
+    t = client_infos.get("/?contrat=STAGE").text
+    assert "Stage ingénieur PV" in t and "Ingénieur HTA" not in t
+    t = client_infos.get("/?contrat=CDD").text  # contrat relevé par Claude
+    assert "Chargé d&#39;affaires" in t and "Stage ingénieur PV" not in t
+
+
+def test_recherche_par_mot(client_infos):
+    t = client_infos.get("/?q=hta").text
+    assert "Ingénieur HTA" in t and "Stage ingénieur PV" not in t
+
+
+def test_fiche_affiche_infos(client_infos):
+    t = client_infos.get("/offre/2").text
+    assert "27–33 k€/an" in t and "Grenoble" in t and "CDI" in t

@@ -10,8 +10,11 @@ from candidatures.db import (
     debut_execution, definir_position, enregistrer_notation, enregistrer_offre, fin_execution,
     marquer_filtre, nb_notations_du_jour, offres_a_noter,
 )
+import json
+
+from candidatures.enrichissement import enrichir
 from candidatures.filtres import evaluer
-from candidatures.modeles import Notation
+from candidatures.modeles import Contrat, Notation, Offre
 from candidatures.normalisation import empreinte
 from candidatures.registre import enregistrer_resultat_scan
 from candidatures.sources.generique import PlafondAtteint, SourceGenerique
@@ -21,6 +24,7 @@ log = logging.getLogger(__name__)
 
 def _traiter_offre(conn, offre, profil, geocodeur, position_profil, execution_id, rapport,
                    filtre_intitule: bool = True) -> None:
+    offre = enrichir(offre)
     id_, nouvelle = enregistrer_offre(conn, offre, empreinte(offre), execution_id)
     if not nouvelle:
         return
@@ -36,6 +40,32 @@ def _traiter_offre(conn, offre, profil, geocodeur, position_profil, execution_id
     rapport.nouvelles += 1
     if not raisons:
         rapport.retenues += 1
+
+
+def rattraper_enrichissement(conn, profil: Profil) -> int:
+    """Relit contrat, lieu et salaire des offres déjà en base ; écarte celles dont le contrat n'est plus recherché."""
+    modifiees = 0
+    for r in conn.execute("SELECT * FROM offres WHERE doublon_de IS NULL").fetchall():
+        try:
+            contrat = Contrat(r["contrat"])
+        except ValueError:
+            contrat = Contrat.INCONNU
+        avant = Offre(r["source"], r["source_id"], r["url"], r["intitule"], r["description"], lieu=r["lieu"],
+                      contrat=contrat, salaire_min=r["salaire_min"], salaire_max=r["salaire_max"])
+        apres = enrichir(avant)
+        if (apres.contrat, apres.lieu, apres.salaire_min, apres.salaire_max) == \
+                (avant.contrat, avant.lieu, avant.salaire_min, avant.salaire_max):
+            continue
+        conn.execute("UPDATE offres SET contrat=?, lieu=?, salaire_min=?, salaire_max=? WHERE id=?",
+                     (str(apres.contrat), apres.lieu, apres.salaire_min, apres.salaire_max, r["id"]))
+        if (r["etat_filtre"] == "retenue" and apres.contrat != avant.contrat
+                and apres.contrat != Contrat.INCONNU and apres.contrat not in profil.contrats):
+            raisons = json.loads(r["raisons_rejet"] or "[]") + [f"Contrat {apres.contrat} non recherché"]
+            conn.execute("UPDATE offres SET etat_filtre='ecartee', raisons_rejet=? WHERE id=?",
+                         (json.dumps(raisons, ensure_ascii=False), r["id"]))
+        modifiees += 1
+    conn.commit()
+    return modifiees
 
 
 def _noter_par_lots(conn, a_noter, noteur_lot, taille_lot, rapport) -> None:
@@ -82,6 +112,11 @@ def executer_scan(conn, profil: Profil, sources: list, geocodeur,
     if rapport is None:
         rapport = RapportScan(execution_id)
     rapport.execution_id = execution_id
+    try:
+        rattraper_enrichissement(conn, profil)
+    except Exception as e:  # le rattrapage ne doit jamais bloquer le scan
+        conn.rollback()
+        log.warning("Rattrapage contrat/lieu/salaire impossible : %s", e)
 
     QUOTA = "Reportée (quota Claude atteint)"
     for source in sources:

@@ -12,7 +12,8 @@ from candidatures.config import Settings
 from candidatures.db import (changer_statut, connecter, derniere_execution, lister_ecartees, lister_offres,
                              obtenir_offre, urls_offre)
 from candidatures.modeles import Statut
-from candidatures.normalisation import lien_sur
+from candidatures.normalisation import lien_sur, normaliser
+from candidatures.web.presentation import LIBELLES_CONTRAT, il_y_a, infos, paragraphes, regrouper
 from candidatures.registre import (Categorie, StatutEntreprise, ajouter_entreprise, changer_statut_entreprise,
                                    definir_url_carrieres, lister_entreprises, obtenir_entreprise)
 
@@ -29,13 +30,18 @@ def creer_app(settings: Settings) -> FastAPI:
     templates.env.filters["json"] = _json
     templates.env.filters["lien_sur"] = lien_sur
     templates.env.globals["libelles_statut"] = LIBELLES_STATUT
+    templates.env.globals["libelles_contrat"] = LIBELLES_CONTRAT
+    templates.env.filters["il_y_a"] = il_y_a
+    templates.env.filters["infos"] = infos
+    templates.env.filters["paragraphes"] = paragraphes
 
     def conn():
         return closing(connecter(settings.chemin_db))
 
     @app.get("/", response_class=HTMLResponse)
     def liste(request: Request, statut: str | None = None, score_min: str | None = None,
-              source: str | None = None, depuis: str | None = None, tri: str = "score"):
+              source: str | None = None, depuis: str | None = None, tri: str = "score",
+              contrat: str | None = None, q: str | None = None):
         st = Statut(statut) if statut in LIBELLES_STATUT else None
         smin = int(score_min) if score_min and score_min.isdigit() else None
         try:
@@ -43,14 +49,21 @@ def creer_app(settings: Settings) -> FastAPI:
         except ValueError:
             d = None
         with conn() as c:
+            ct = contrat if contrat in LIBELLES_CONTRAT else None
             offres = lister_offres(c, statut=st, score_min=smin, source=source or None, depuis=d,
-                                   tri="date" if tri == "date" else "score")
+                                   tri="date" if tri == "date" else "score", contrat=ct)
             sources = [r[0] for r in c.execute("SELECT DISTINCT source FROM offres ORDER BY source")]
+        mots = normaliser(q).split()
+        if mots:
+            offres = [o for o in offres
+                      if all(m in normaliser(f"{o['intitule']} {o['entreprise']} {o['lieu']}") for m in mots)]
+        seuil = (datetime.now() - timedelta(hours=24)).isoformat(timespec="seconds")
         return templates.TemplateResponse(request, "liste.html", {
-            "offres": offres, "sources": sources,
-            "seuil_nouveau": (datetime.now() - timedelta(hours=24)).isoformat(timespec="seconds"),
+            "cartes": regrouper(offres), "nb_offres": len(offres),
+            "nb_nouvelles": sum(o["date_detection"] >= seuil for o in offres), "sources": sources,
+            "seuil_nouveau": seuil,
             "filtres": {"statut": statut or "", "score_min": score_min or "", "source": source or "",
-                        "depuis": depuis or "", "tri": tri}})
+                        "depuis": depuis or "", "tri": tri, "contrat": ct or "", "q": q or ""}})
 
     @app.get("/offre/{id}", response_class=HTMLResponse)
     def fiche(request: Request, id: int):
@@ -59,7 +72,8 @@ def creer_app(settings: Settings) -> FastAPI:
             if o is None:
                 raise HTTPException(404, "Offre introuvable")
             urls = urls_offre(c, id)
-        return templates.TemplateResponse(request, "offre.html", {"o": o, "n": _json(o["notation_json"]), "urls": urls})
+        return templates.TemplateResponse(request, "offre.html", {"o": o, "n": _json(o["notation_json"]), "urls": urls,
+                                                               "i": infos(o)})
 
     @app.post("/offre/{id}/statut")
     def statut(request: Request, id: int, statut: str = Form(...)):
