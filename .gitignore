@@ -1,0 +1,11 @@
+.env
+config/profil.yaml
+config/cv.*
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.superpowers/
+config/profil.avant-*.yaml
+.fichiers-installes
+.DS_Store

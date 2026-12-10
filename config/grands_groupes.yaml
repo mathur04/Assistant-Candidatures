@@ -1,0 +1,16 @@
+# Grands groupes surveillés à chaque scan (URL vérifiées le 2026-12-01, complétées le 2026-12-10).
+# outil : talentsoft / successfactors (flux RSS), workable (API),
+# absent = lecture de la page par Claude (lecteur générique).
+- {nom: Voltalia, url: "https://voltalia-career.talent-soft.com", outil: talentsoft}
+- {nom: EDF, url: "https://edfrecrute.edf.fr", outil: talentsoft}
+- {nom: Engie, url: "https://jobs.engie.com", outil: successfactors}
+- {nom: Q ENERGY, url: "https://apply.workable.com/q-energy/", outil: workable}
+- {nom: TotalEnergies, url: "https://jobs.totalenergies.com/fr_FR/careers/SearchJobs/?listFilterMode=1&jobRecordsPerPage=50&jobOffset=0"}
+- {nom: Neoen, url: "https://careers.neoen.com/fr/annonces"}
+- {nom: Tenergie, url: "https://recrutement.tenergie.fr/"}
+- {nom: Urbasolar, url: "https://urbasolar.teamtailor.com/jobs"}
+- {nom: Photosol, url: "https://photosol.teamtailor.com/jobs"}
+# Autres domaines de la formation (ajoutés le 2026-12-10). Enedis et Dalkia publient sur le flux EDF.
+- {nom: Framatome, url: "https://framatome-career.talent-soft.com", outil: talentsoft}
+- {nom: Vestas, url: "https://careers.vestas.com", outil: successfactors}
+- {nom: RTE, url: "https://www.rte-france.com/carrieres/nos-offres"}

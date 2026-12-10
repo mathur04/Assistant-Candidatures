@@ -1,0 +1,28 @@
+{
+  "count": 2,
+  "results": [
+    {
+      "id": "4921001",
+      "title": "Développeur Python F/H",
+      "description": "Rejoignez notre équipe… (description tronquée)",
+      "redirect_url": "https://www.adzuna.fr/details/4921001",
+      "created": "2026-11-30T09:00:00Z",
+      "company": {"display_name": "Beta SAS"},
+      "location": {"display_name": "Lyon, Rhône", "area": ["France", "Auvergne-Rhône-Alpes", "Rhône", "Lyon"]},
+      "latitude": 45.75, "longitude": 4.83,
+      "salary_min": 42000.4, "salary_max": 48000.6, "salary_is_predicted": "0",
+      "contract_type": "permanent", "contract_time": "full_time"
+    },
+    {
+      "id": "4921002",
+      "title": "Python developer",
+      "description": "Mission",
+      "redirect_url": "https://www.adzuna.fr/details/4921002",
+      "created": "2026-11-29T09:00:00Z",
+      "company": {"display_name": "Gamma"},
+      "location": {"display_name": "Villeurbanne"},
+      "salary_min": 30000, "salary_max": 30000, "salary_is_predicted": "1",
+      "contract_type": "contract"
+    }
+  ]
+}

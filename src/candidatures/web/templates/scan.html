@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block contenu %}
+{% if not ex %}<p>Aucun scan pour l'instant. Lancez <code>uv run candidatures scan</code>.</p>{% else %}
+<div class="carte">
+  <h2 style="margin-top:0">Dernier scan</h2>
+  <p class="doux">Début {{ ex.debut.replace("T", " ") }}{% if ex.fin %} · fin {{ ex.fin.replace("T", " ") }}{% else %} · en cours ou interrompu{% endif %}</p>
+  {% if r %}
+  <p>Nouvelles : <b>{{ r.nouvelles }}</b> · retenues : <b>{{ r.retenues }}</b> · notées : <b>{{ r.notees }}</b> · échecs de notation : {{ r.echecs_notation }} · coût IA : {{ "%.4f"|format(r.cout_usd) }} $</p>
+  {% if r.plafond_atteint %}<p>Plafond quotidien de notations atteint : la suite sera notée au prochain scan.</p>{% endif %}
+  {% endif %}
+</div>
+{% if r %}
+<table>
+<tr><th>Source</th><th>Résultat</th></tr>
+{% for nom, v in r.par_source.items() %}<tr><td>{{ nom }}</td><td>{% if v is string %}{{ v }}{% else %}{{ v }} offre(s){% endif %}</td></tr>{% endfor %}
+{% for e in r.non_prises_en_charge %}<tr><td>{{ e }}</td><td>Page carrières non prise en charge</td></tr>{% endfor %}
+</table>
+{% endif %}{% endif %}
+{% endblock %}

@@ -1,0 +1,5 @@
+{"content": [
+  {"id": "sr-1", "name": "Développeur Python", "location": {"city": "Lyon", "remote": false},
+   "typeOfEmployment": {"label": "Full-time"}, "releasedDate": "2026-11-25T10:00:00.000Z"},
+  {"id": "sr-2", "name": "Comptable", "location": {"city": "Lyon", "remote": false},
+   "typeOfEmployment": {"label": "Full-time"}, "releasedDate": "2026-11-25T10:00:00.000Z"}]}

@@ -1,0 +1,27 @@
+{% extends "base.html" %}{% from "_score.html" import score %}
+{% block contenu %}
+<form class="filtres" method="get">
+  <label>Statut<br><select name="statut"><option value="">Tous</option>{% for k, v in libelles_statut.items() %}<option value="{{ k }}" {{ 'selected' if filtres.statut == k }}>{{ v }}</option>{% endfor %}</select></label>
+  <label>Score min.<br><input name="score_min" type="number" min="0" max="100" value="{{ filtres.score_min }}" style="width:6em"></label>
+  <label>Source<br><select name="source"><option value="">Toutes</option>{% for s in sources %}<option {{ 'selected' if filtres.source == s }}>{{ s }}</option>{% endfor %}</select></label>
+  <label>Depuis<br><input name="depuis" type="date" value="{{ filtres.depuis }}"></label>
+  <label>Tri<br><select name="tri"><option value="score">Score</option><option value="date" {{ 'selected' if filtres.tri == 'date' }}>Plus récentes</option></select></label>
+  <button>Filtrer</button> <a href="/">Réinitialiser</a>
+</form>
+{% if not offres %}<p class="doux">Aucune offre pour ces filtres.</p>{% else %}
+<table>
+<tr><th>Score</th><th>Offre</th><th>Lieu</th><th>Contrat</th><th>Source</th><th>Détectée</th><th>Statut</th></tr>
+{% for o in offres %}
+<tr>
+  <td>{{ score(o.score) }}</td>
+  <td><a href="/offre/{{ o.id }}">{{ o.intitule }}</a>{% if o.date_detection >= seuil_nouveau %}<span class="badge">nouvelle</span>{% endif %}<br><span class="doux">{{ o.entreprise or "Entreprise non communiquée" }}</span>
+    {% if o.notation_json %}<br><span class="doux">{{ (o.notation_json|json).resume }}</span>{% endif %}</td>
+  <td>{{ o.lieu or "—" }}{% if not o.lieu_verifie %}<br><span class="doux">lieu non vérifié</span>{% endif %}</td>
+  <td>{{ o.contrat }}</td>
+  <td class="doux">{{ o.source }}</td>
+  <td class="doux">{{ o.date_detection[:10] }}</td>
+  <td>{{ libelles_statut[o.statut] }}</td>
+</tr>
+{% endfor %}
+</table>{% endif %}
+{% endblock %}

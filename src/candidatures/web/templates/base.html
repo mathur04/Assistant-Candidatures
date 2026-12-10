@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Assistant Candidatures</title>
+<style>
+:root{--fond:#f7f7f5;--carte:#fff;--texte:#1d1d1f;--doux:#6b6b70;--bord:#e3e3e0;--accent:#2f5bd3;--bon:#1f8a4c;--moyen:#b7791f;--faible:#b23b3b}
+@media (prefers-color-scheme:dark){:root{--fond:#141416;--carte:#1d1d20;--texte:#ececef;--doux:#9a9aa2;--bord:#2e2e33;--accent:#7b9cff;--bon:#4cc38a;--moyen:#e0a84a;--faible:#ef6b6b}}
+*{box-sizing:border-box}body{margin:0;background:var(--fond);color:var(--texte);font:15px/1.5 -apple-system,system-ui,sans-serif}
+header{display:flex;gap:20px;align-items:center;padding:14px 24px;border-bottom:1px solid var(--bord);background:var(--carte)}
+header b{margin-right:auto}a{color:var(--accent);text-decoration:none}a:hover{text-decoration:underline}
+main{max-width:1100px;margin:0 auto;padding:20px 16px}
+table{width:100%;border-collapse:collapse;background:var(--carte);border:1px solid var(--bord);border-radius:8px;overflow:hidden}
+th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--bord);vertical-align:top}th{font-size:12px;color:var(--doux);text-transform:uppercase;letter-spacing:.04em}
+.score{font-weight:700;font-variant-numeric:tabular-nums;min-width:2.5em;display:inline-block}
+.s-bon{color:var(--bon)}.s-moyen{color:var(--moyen)}.s-faible{color:var(--faible)}
+.doux{color:var(--doux);font-size:13px}.carte{background:var(--carte);border:1px solid var(--bord);border-radius:8px;padding:16px;margin-bottom:16px}
+form.filtres{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:16px;align-items:end}
+input,select,button{font:inherit;padding:5px 8px;border:1px solid var(--bord);border-radius:6px;background:var(--carte);color:var(--texte)}
+button{cursor:pointer}button.actif{border-color:var(--accent);color:var(--accent)}
+.badge{display:inline-block;font-size:11px;padding:1px 6px;border-radius:10px;background:var(--accent);color:var(--carte);margin-left:6px;vertical-align:middle}
+section{margin-bottom:28px}
+.statuts{display:flex;gap:8px;flex-wrap:wrap}.description{white-space:pre-wrap}
+</style>
+</head>
+<body>
+<header><b>Assistant Candidatures</b><a href="/">Offres</a><a href="/ecartees">Écartées</a><a href="/entreprises">Entreprises</a><a href="/scan">Dernier scan</a></header>
+<main>{% block contenu %}{% endblock %}</main>
+</body>
+</html>

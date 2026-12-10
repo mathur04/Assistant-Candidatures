@@ -1,0 +1,17 @@
+{% extends "base.html" %}{% from "_score.html" import score %}
+{% block contenu %}
+<div class="carte">
+  <h2 style="margin-top:0">{{ score(o.score) }} {{ o.intitule }}</h2>
+  <div class="doux">{{ o.entreprise or "Entreprise non communiquée" }} · {{ o.lieu or "Lieu non précisé" }}{% if not o.lieu_verifie %} (lieu non vérifié){% endif %} · {{ o.contrat }}
+  {% if o.salaire_min or o.salaire_max %} · {{ o.salaire_min or "?" }} – {{ o.salaire_max or "?" }} € brut/an{% endif %}</div>
+  {% if n %}
+  <p><b>{{ n.resume }}</b></p>
+  <p>✅ {{ n.points_forts|join(", ") or "—" }}<br>⚠️ {{ n.manques|join(", ") or "—" }}</p>
+  {% endif %}
+  <p>{% for src, url in urls %}<a href="{{ url|lien_sur }}" target="_blank" rel="noopener">Voir l'annonce ({{ src }})</a>{% if not loop.last %} · {% endif %}{% endfor %}</p>
+  <form method="post" action="/offre/{{ o.id }}/statut" class="statuts">
+    {% for k, v in libelles_statut.items() %}<button name="statut" value="{{ k }}" class="{{ 'actif' if o.statut == k }}">{{ v }}</button>{% endfor %}
+  </form>
+</div>
+<div class="carte description">{{ o.description or "(aucune description)" }}</div>
+{% endblock %}

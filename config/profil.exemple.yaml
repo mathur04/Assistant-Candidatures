@@ -1,0 +1,96 @@
+# Profil de recherche « énergies nouvelles » : modules du MS Manageur Énergies Nouvelles (ENSAM).
+# `candidatures configurer` crée config/profil.yaml à partir de ce fichier ; vous pouvez ensuite l'éditer.
+
+# Postes visés : l'intitulé d'une offre doit contenir tous les mots d'un poste ou d'un de ses synonymes
+# (sans tenir compte des majuscules ni des accents). Volontairement large : Claude fait ensuite le tri
+# fin avec la note. `domaine` sert à l'assistant pour ne garder que les domaines choisis.
+postes:
+  - intitule: "éolien"
+    domaine: eolien_hydrolien
+    synonymes: ["éolienne", "éoliennes", "wind", "offshore", "hydrolien", "hydrolienne", "énergies marines",
+                "hydroélectricité", "hydroélectrique", "hydraulique", "chef de projet éolien", "wind turbine"]
+  - intitule: "photovoltaïque"
+    domaine: solaire
+    synonymes: ["PV", "solaire", "solar", "photovoltaic", "autoconsommation", "agrivoltaïsme",
+                "solaire thermique", "centrale solaire"]
+  - intitule: "hydrogène"
+    domaine: hydrogene
+    synonymes: ["hydrogen", "H2", "électrolyse", "électrolyseur", "pile à combustible", "fuel cell",
+                "power to gas", "e-fuels"]
+  - intitule: "nucléaire"
+    domaine: nucleaire
+    synonymes: ["nuclear", "sûreté nucléaire", "réacteur", "radioprotection", "démantèlement", "SMR"]
+  - intitule: "réseaux électriques"
+    domaine: reseaux
+    synonymes: ["réseau électrique", "power grid", "power systems", "raccordement",
+                "poste source", "postes électriques", "haute tension", "HTA", "HTB", "distribution électrique",
+                "transport d'électricité", "lignes électriques", "protection électrique", "ingénieur électricité",
+                "ingénieur génie électrique", "ingénieur études électriques", "electrical engineer"]
+  - intitule: "stockage d'énergie"
+    domaine: stockage
+    synonymes: ["stockage", "batteries", "battery", "BESS", "energy storage", "services système",
+                "convertisseur", "électronique de puissance", "power electronics"]
+  - intitule: "smart grid"
+    domaine: smart_grids_flexibilite
+    synonymes: ["smart grids", "réseaux intelligents", "flexibilité", "flexibility", "effacement",
+                "pilotage énergétique", "multi-énergies", "microgrid", "micro-réseau", "vehicle to grid",
+                "IRVE", "mobilité électrique", "bornes de recharge"]
+  - intitule: "efficacité énergétique"
+    domaine: efficacite_energetique
+    synonymes: ["energy efficiency", "performance énergétique", "audit énergétique", "auditeur énergétique",
+                "rénovation énergétique", "CEE", "thermique du bâtiment", "chaleur renouvelable",
+                "réseau de chaleur", "géothermie", "biomasse", "biogaz", "méthanisation", "décarbonation",
+                "bas carbone"]
+  - intitule: "energy manager"
+    domaine: management_energie
+    synonymes: ["gestionnaire énergie", "responsable énergie", "chargé de mission énergie",
+                "ingénieur énergie", "ingénieur énergéticien", "énergéticien", "energy engineer",
+                "chargé d'affaires énergie", "chef de projet énergie", "énergies renouvelables",
+                "renewable energy", "renewables", "transition énergétique", "ENR",
+                "chargé d'études", "développeur de projets", "project developer", "achat d'énergie"]
+  - intitule: "ingénieur électronique"
+    domaine: electronique_embarquee
+    synonymes: ["ingénieur électronicien", "ingénieur systèmes embarqués", "ingénieur embarqué",
+                "électronique embarquée", "FPGA", "electronics engineer", "embedded engineer",
+                "contrôle commande", "automatisme", "automaticien"]
+
+# Ajoutés à la recherche et transmis à l'IA ; ils n'écartent aucune offre.
+mots_cles_obligatoires: []
+
+# Une offre dont l'intitulé contient un de ces mots est écartée.
+# Ajoutez "stage" et "stagiaire" si vous ne cherchez pas de stage.
+mots_exclus: ["alternance", "alternant", "apprenti", "apprentissage"]
+
+lieu:
+  ville: "Paris"
+  code_postal: "75001"
+  rayon_km: null           # distance max en km ; null = partout en France
+  teletravail: "partiel"   # oui / non / partiel
+
+# CDI, CDD, INTERIM, ALTERNANCE, STAGE, FREELANCE
+contrats: ["CDI", "CDD", "STAGE"]
+
+# Stage recherché (supprimez ce bloc si vous ne cherchez pas de stage).
+stage:
+  debut: "2027-04"   # AAAA-MM
+  duree_mois: 6
+
+# Salaire brut annuel minimum en euros (laisser vide si aucun).
+salaire_min: null
+
+# Pages carrières à surveiller (Greenhouse, Lever, Ashby, Workable, SmartRecruiters, ou n'importe quelle
+# page carrières si Claude est configuré). Exemple :
+#   - nom: "Entreprise"
+#     url: "https://jobs.lever.co/entreprise"
+entreprises_suivies: []
+
+entreprises_exclues: []
+
+# Chemin du CV (PDF ou texte), relatif au dossier du projet.
+cv: "config/cv.pdf"
+
+# Ce que vous cherchez, en quelques phrases : transmis à l'IA pour la notation.
+recherche: >
+  Apprenant du Mastère Spécialisé Manageur Énergies Nouvelles (ENSAM). Je cherche un poste ou un stage
+  d'ingénieur dans les énergies nouvelles : production renouvelable et décarbonée, réseaux électriques,
+  stockage, smart grids et management de l'énergie. Profil junior, mobile en France.

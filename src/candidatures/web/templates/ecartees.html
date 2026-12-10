@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block contenu %}
+<p class="doux">Offres écartées par les filtres du profil. Si une bonne offre apparaît ici, ajustez config/profil.yaml.</p>
+{% if not offres %}<p class="doux">Aucune offre écartée.</p>{% else %}
+<table>
+<tr><th>Offre</th><th>Lieu</th><th>Raisons</th><th>Détectée</th></tr>
+{% for o in offres %}
+<tr><td><a href="/offre/{{ o.id }}">{{ o.intitule }}</a><br><span class="doux">{{ o.entreprise or "Entreprise non communiquée" }} · {{ o.source }}</span></td>
+<td>{{ o.lieu or "—" }}</td><td>{{ (o.raisons_rejet|json)|join(" · ") }}</td><td class="doux">{{ o.date_detection[:10] }}</td></tr>
+{% endfor %}
+</table>{% endif %}
+{% endblock %}

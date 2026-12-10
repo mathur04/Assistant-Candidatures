@@ -1,0 +1,163 @@
+from dataclasses import replace
+
+import pytest
+from fastapi.testclient import TestClient
+
+from candidatures.config import Settings
+from candidatures.db import (connecter, debut_execution, enregistrer_notation, enregistrer_offre, fin_execution,
+                             marquer_filtre, obtenir_offre)
+from candidatures.modeles import Notation
+from candidatures.web.app import creer_app
+
+
+@pytest.fixture
+def settings(tmp_path):
+    return Settings(data_dir=tmp_path)
+
+
+@pytest.fixture
+def client(settings, offre):
+    c = connecter(settings.chemin_db)
+    e = debut_execution(c)
+    for sid, score in [("bas", 40), ("haut", 90)]:
+        i, _ = enregistrer_offre(c, replace(offre, source_id=sid, intitule=f"Offre {sid}"), None, e)
+        marquer_filtre(c, i, [])
+        enregistrer_notation(c, i, Notation(score=score, resume=f"Résumé {sid}", points_forts=["PF"], manques=["MQ"]), 0)
+    i, _ = enregistrer_offre(c, replace(offre, source_id="attente", intitule="Offre attente"), None, e)
+    marquer_filtre(c, i, [])
+    i, _ = enregistrer_offre(c, replace(offre, source_id="rej", intitule="Offre rejetée"), None, e)
+    marquer_filtre(c, i, ["Intitulé hors cible"])
+    fin_execution(c, e, {"par_source": {"france_travail": 4, "adzuna": "Erreur : 401"},
+                         "non_prises_en_charge": ["B (https://b.fr)"], "nouvelles": 4, "retenues": 3,
+                         "notees": 2, "echecs_notation": 0, "cout_usd": 0.0012, "plafond_atteint": False})
+    c.close()
+    return TestClient(creer_app(settings))
+
+
+def test_liste_triee_par_score(client):
+    t = client.get("/").text
+    assert t.index("Offre haut") < t.index("Offre bas") < t.index("Offre attente")
+    assert "en attente de notation" in t and "Offre rejetée" not in t
+
+
+def test_filtre_score_min(client):
+    t = client.get("/?score_min=50").text
+    assert "Offre haut" in t and "Offre bas" not in t
+
+
+def test_filtre_statut(client):
+    client.post("/offre/1/statut", data={"statut": "interesse"})
+    t = client.get("/?statut=interesse").text
+    assert "Offre bas" in t and "Offre haut" not in t
+
+
+def test_fiche_offre(client):
+    t = client.get("/offre/2").text
+    assert "Offre haut" in t and "Résumé haut" in t and "PF" in t and "MQ" in t and "https://ft/1" in t
+
+
+def test_changer_statut(client, settings):
+    r = client.post("/offre/1/statut", data={"statut": "interesse"}, follow_redirects=False)
+    assert r.status_code == 303
+    assert obtenir_offre(connecter(settings.chemin_db), 1)["statut"] == "interesse"
+
+
+def test_statut_invalide_400(client):
+    assert client.post("/offre/1/statut", data={"statut": "nimporte"}).status_code == 400
+
+
+def test_offre_inexistante_404(client):
+    assert client.get("/offre/999").status_code == 404
+
+
+def test_ecartees(client):
+    t = client.get("/ecartees").text
+    assert "Offre rejetée" in t and "Intitulé hors cible" in t
+
+
+def test_page_scan(client):
+    t = client.get("/scan").text
+    assert "Erreur : 401" in t and "B (https://b.fr)" in t and "france_travail" in t
+
+
+def test_page_scan_vide(settings):
+    assert "Aucun scan" in TestClient(creer_app(settings)).get("/scan").text
+
+
+def test_lien_javascript_neutralise(settings, offre):
+    c = connecter(settings.chemin_db)
+    e = debut_execution(c)
+    i, _ = enregistrer_offre(c, replace(offre, url="javascript:alert(1)"), None, e)
+    c.close()
+    assert "javascript:" not in TestClient(creer_app(settings)).get(f"/offre/{i}").text
+
+
+from candidatures.registre import Categorie, StatutEntreprise, ajouter_entreprise, enregistrer_resultat_scan, obtenir_entreprise
+
+
+@pytest.fixture
+def client_reg(settings):
+    c = connecter(settings.chemin_db)
+    ajouter_entreprise(c, "Sans URL", None, Categorie.PME, StatutEntreprise.PROPOSEE, "decouverte", raison="Installateur PV à Lyon")
+    i = ajouter_entreprise(c, "Suivie SA", "https://s.fr/jobs", Categorie.GRAND_GROUPE, StatutEntreprise.SUIVIE, "liste")
+    enregistrer_resultat_scan(c, i, "Erreur : 404")
+    ajouter_entreprise(c, "Refusée", None, Categorie.PME, StatutEntreprise.REFUSEE, "decouverte")
+    c.close()
+    return TestClient(creer_app(settings))
+
+
+def statut_de(settings, id):
+    return obtenir_entreprise(connecter(settings.chemin_db), id)
+
+
+def test_page_entreprises_sections(client_reg):
+    t = client_reg.get("/entreprises").text
+    assert "À valider" in t and "Installateur PV à Lyon" in t and "Erreur : 404" in t and "Suivie SA" in t
+
+
+def test_valider_sans_url_refuse(client_reg):
+    r = client_reg.post("/entreprises/1/statut", data={"statut": "suivie"})
+    assert r.status_code == 400
+
+
+def test_valider_avec_url(client_reg, settings):
+    r = client_reg.post("/entreprises/1/statut", data={"statut": "suivie", "url_carrieres": "https://x.fr/jobs"},
+                        follow_redirects=False)
+    assert r.status_code == 303
+    e = statut_de(settings, 1)
+    assert e["statut"] == "suivie" and e["url_carrieres"] == "https://x.fr/jobs" and e["outil"] == "generique"
+
+
+def test_url_non_http_refusee(client_reg):
+    assert client_reg.post("/entreprises/1/statut", data={"statut": "suivie", "url_carrieres": "javascript:x"}).status_code == 400
+
+
+def test_refuser_et_pause(client_reg, settings):
+    client_reg.post("/entreprises/1/statut", data={"statut": "refusee"})
+    client_reg.post("/entreprises/2/statut", data={"statut": "en_pause"})
+    assert statut_de(settings, 1)["statut"] == "refusee" and statut_de(settings, 2)["statut"] == "en_pause"
+
+
+def test_statut_invalide(client_reg):
+    assert client_reg.post("/entreprises/2/statut", data={"statut": "nimp"}).status_code == 400
+
+
+def test_ajout_manuel(client_reg, settings):
+    r = client_reg.post("/entreprises", data={"nom": "Nouvelle", "url_carrieres": "https://n.fr/jobs"}, follow_redirects=False)
+    assert r.status_code == 303
+    e = statut_de(settings, 4)
+    assert (e["nom"], e["statut"], e["origine"], e["categorie"]) == ("Nouvelle", "suivie", "manuelle", "pme")
+
+
+def test_ajout_manuel_doublon(client_reg):
+    assert client_reg.post("/entreprises", data={"nom": "Suivie SA", "url_carrieres": "https://z.fr"}).status_code == 400
+
+
+def test_badge_nouvelle_et_tri_date(client, settings):
+    t = client.get("/").text
+    assert "nouvelle</span>" in t
+    c = connecter(settings.chemin_db)
+    c.execute("UPDATE offres SET date_detection='2026-01-01T00:00:00' WHERE intitule='Offre haut'")
+    c.commit()
+    t = client.get("/?tri=date").text
+    assert t.index("Offre bas") < t.index("Offre haut")

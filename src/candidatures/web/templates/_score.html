@@ -1,0 +1,1 @@
+{% macro score(v) %}{% if v is none %}<span class="doux">en attente de notation</span>{% else %}<span class="score {{ 's-bon' if v >= 70 else ('s-moyen' if v >= 40 else 's-faible') }}">{{ v }}</span>{% endif %}{% endmacro %}

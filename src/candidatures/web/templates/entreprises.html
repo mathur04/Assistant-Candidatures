@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block contenu %}
+{% set libelles = {"proposee": "À valider", "suivie": "Suivies", "en_pause": "En pause", "refusee": "Refusées"} %}
+{% for statut in ["proposee", "suivie", "en_pause", "refusee"] %}{% set liste = sections[statut] %}
+<section>
+<h2>{{ libelles[statut] }} <span class="doux">({{ liste|length }})</span></h2>
+{% if statut == "proposee" %}<p class="doux">Entreprises trouvées par la recherche hebdomadaire. Aucune n'est scannée avant que vous choisissiez « Suivre ».</p>{% endif %}
+{% if not liste %}<p class="doux">Aucune.</p>{% elif statut == "refusee" %}<details><summary class="doux">Afficher</summary>{% endif %}
+{% if liste %}<table>
+<tr><th>Entreprise</th><th>Page carrières</th><th>Dernier scan</th><th></th></tr>
+{% for e in liste %}
+<tr>
+<td><b>{{ e.nom }}</b>{% if e.categorie == "grand_groupe" %}<span class="badge">grand groupe</span>{% endif %}
+  <br><span class="doux">{{ e.ville or "" }}{% if e.taille %} · {{ e.taille }}{% endif %}{% if e.outil %} · {{ e.outil }}{% endif %}</span>
+  {% if e.raison_decouverte %}<br><span class="doux">{{ e.raison_decouverte }}</span>{% endif %}</td>
+<td>{% if e.url_carrieres %}<a href="{{ e.url_carrieres|lien_sur }}" target="_blank" rel="noopener">ouvrir</a>{% else %}<span class="doux">aucune</span>{% endif %}
+  {% if e.site %}<br><a href="{{ e.site|lien_sur }}" target="_blank" rel="noopener" class="doux">site</a>{% endif %}</td>
+<td class="doux">{{ e.dernier_resultat or "—" }}{% if e.dernier_scan %}<br>{{ e.dernier_scan.replace("T", " ")[:16] }}{% endif %}</td>
+<td>
+<form method="post" action="/entreprises/{{ e.id }}/statut" class="statuts">
+  {% if statut in ["proposee", "en_pause", "refusee"] %}
+    {% if not e.url_carrieres %}<input name="url_carrieres" placeholder="URL de la page carrières" required>{% endif %}
+    <button name="statut" value="suivie">Suivre</button>
+  {% endif %}
+  {% if statut == "suivie" %}<button name="statut" value="en_pause">Mettre en pause</button>{% endif %}
+  {% if statut != "refusee" %}<button name="statut" value="refusee" formnovalidate>Refuser</button>{% endif %}
+</form>
+</td>
+</tr>
+{% endfor %}
+</table>{% endif %}
+{% if liste and statut == "refusee" %}</details>{% endif %}
+</section>
+{% endfor %}
+<section class="carte">
+<h2 style="margin-top:0">Ajouter une entreprise</h2>
+<form method="post" action="/entreprises" class="filtres">
+  <label>Nom<br><input name="nom" required></label>
+  <label>Page carrières<br><input name="url_carrieres" type="url" required placeholder="https://…"></label>
+  <label>Type<br><select name="categorie"><option value="pme">PME / startup</option><option value="grand_groupe">Grand groupe</option></select></label>
+  <button>Ajouter et suivre</button>
+</form>
+</section>
+{% endblock %}
