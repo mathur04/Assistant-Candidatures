@@ -1,0 +1,68 @@
+{% extends "base.html" %}{% from "_score.html" import puces %}
+{% block contenu %}
+<style>
+.entete{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 16px;margin-bottom:8px}
+.cand{display:grid;grid-template-columns:1fr auto;gap:6px 16px;background:var(--carte);border:1px solid var(--trait);
+  border-radius:12px;padding:14px 18px;margin-bottom:10px}
+.cand.echu{border-left:5px solid var(--signal)}
+.cand h3{font-size:1.02rem;margin:0}.cand h3 a{color:var(--encre);text-decoration:none}.cand h3 a:hover{text-decoration:underline}
+.cand .societe{margin:2px 0 0;color:var(--doux)}
+.cand .dates{margin:6px 0 0;font-size:.9rem;color:var(--doux)}
+.cand .dates b{color:var(--encre)}
+.cand .etape{justify-self:end;align-self:start;font-size:.85rem;font-weight:700;padding:2px 10px;border-radius:999px;
+  background:var(--accent-fond);color:var(--accent);white-space:nowrap}
+.etape-offre{background:#dff3e7!important;color:var(--bon)!important}
+.etape-refus,.etape-abandon{background:var(--puce)!important;color:var(--doux)!important}
+.cand form{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px}.cand form button{font-size:.82rem;padding:4px 10px}
+.vide{color:var(--doux);margin:0 0 8px}
+details.ajout{margin:28px 0 0}details.ajout summary{cursor:pointer;font-weight:700;color:var(--accent)}
+.ajout form{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px 16px;margin-top:12px}
+.ajout label{display:flex;flex-direction:column;gap:4px;font-size:.85rem;color:var(--doux)}
+@media (max-width:560px){.cand{grid-template-columns:1fr}.cand .etape{justify-self:start;grid-row:1}}
+</style>
+<div class="entete"><h1>Vos candidatures</h1>
+  <span class="doux">{{ groupes.a_faire|length + groupes.en_cours|length }} en cours, {{ groupes.terminees|length }} terminée{{ 's' if groupes.terminees|length > 1 }}</span></div>
+<p class="doux" style="margin-top:0">Une offre passée en « Postulé » arrive ici, avec un rappel de relance une semaine plus tard.</p>
+
+{% macro carte(o, echu=false) %}
+<article class="cand {{ 'echu' if echu }}">
+  <div>
+    <h3><a href="/offre/{{ o.id }}">{{ o.intitule }}</a></h3>
+    <p class="societe">{{ o.entreprise or "Entreprise non communiquée" }}{% if o.lieu %}, {{ o.lieu }}{% endif %}</p>
+    <p class="dates">{% if o.postule_le %}Envoyée le {{ o.postule_le|date_fr }}{% endif %}{% if o.rappel_le %}{% if o.postule_le %}. {% endif %}{% if echu %}<b>Relance ou action prévue le {{ o.rappel_le|date_fr }}</b>{% else %}Prochain rappel le {{ o.rappel_le|date_fr }}{% endif %}{% endif %}{% if o.contact %}. Contact : {{ o.contact }}{% endif %}</p>
+  </div>
+  <span class="etape etape-{{ o.etape or 'envoyee' }}">{{ libelles_etape.get(o.etape, "Candidature envoyée") }}</span>
+  {% if o.etape not in ('offre', 'refus', 'abandon') %}
+  <form method="post" action="/offre/{{ o.id }}/etape" aria-label="Changer l'étape">
+    {% for k, v in [("relancee", "J'ai relancé"), ("entretien", "Entretien"), ("offre", "Offre reçue"), ("refus", "Refusée"), ("abandon", "Abandonner")] %}
+    {% if o.etape != k %}<button name="etape" value="{{ k }}">{{ v }}</button>{% endif %}
+    {% endfor %}
+    <a class="bouton" href="/offre/{{ o.id }}#preparation" style="font-size:.82rem;padding:4px 10px">Préparer</a>
+  </form>
+  {% endif %}
+</article>
+{% endmacro %}
+
+<h2>À faire</h2>
+{% for o in groupes.a_faire %}{{ carte(o, true) }}{% else %}<p class="vide">Rien à relancer aujourd'hui.</p>{% endfor %}
+
+<h2>En cours</h2>
+{% for o in groupes.en_cours %}{{ carte(o) }}{% else %}<p class="vide">Aucune candidature en cours. Sur la page Offres, cliquez « Postulé » quand vous envoyez une candidature.</p>{% endfor %}
+
+{% if groupes.terminees %}
+<h2>Terminées</h2>
+{% for o in groupes.terminees %}{{ carte(o) }}{% endfor %}
+{% endif %}
+
+<details class="ajout carte">
+  <summary>Ajouter une candidature faite ailleurs</summary>
+  <form method="post" action="/candidatures">
+    <label>Entreprise<input type="text" name="entreprise" required></label>
+    <label>Intitulé du poste<input type="text" name="intitule" required></label>
+    <label>Lien de l'annonce (facultatif)<input type="url" name="url" placeholder="https://"></label>
+    <label>Lieu (facultatif)<input type="text" name="lieu"></label>
+    <label>Contrat<select name="contrat"><option value="INCONNU">Non précisé</option>{% for k, v in libelles_contrat.items() %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select></label>
+    <div style="align-self:end"><button class="principal">Ajouter la candidature</button></div>
+  </form>
+</details>
+{% endblock %}

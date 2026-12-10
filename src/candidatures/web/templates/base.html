@@ -54,6 +54,10 @@ section{margin-bottom:28px}
 .infos .contrat{font-weight:700;background:var(--accent-fond);color:var(--accent)}
 .infos .contrat-STAGE{background:var(--stage-fond);color:var(--stage)}
 .infos .inconnu{background:none;border:1px dashed var(--trait);color:var(--doux)}
+.compteur{display:inline-block;min-width:1.4em;padding:0 6px;border-radius:999px;background:var(--signal);
+  color:var(--signal-encre);font-size:.78rem;font-weight:700;text-align:center;margin-left:2px}
+.erreur{border-left:4px solid var(--faible);background:var(--carte);padding:10px 14px;border-radius:8px;margin:0 0 16px}
+textarea{font:inherit;color:var(--encre);padding:8px 10px;border:1px solid var(--trait);border-radius:8px;background:var(--carte);width:100%}
 .score{font-weight:700;font-variant-numeric:tabular-nums}
 .s-bon{color:var(--bon)}.s-moyen{color:var(--moyen)}.s-faible{color:var(--faible)}
 </style>
@@ -63,6 +67,8 @@ section{margin-bottom:28px}
 <header><nav aria-label="Navigation principale">
   <a class="nom" href="/">Assistant Candidatures</a>
   <a class="onglet" href="/" {{ 'aria-current=page' if chemin == '/' or chemin.startswith('/offre') }}>Offres</a>
+  {% set rappels = nb_rappels() %}
+  <a class="onglet" href="/candidatures" {{ 'aria-current=page' if chemin == '/candidatures' }}>Candidatures{% if rappels %} <span class="compteur" title="{{ rappels }} relance{{ 's' if rappels > 1 }} ou action{{ 's' if rappels > 1 }} à faire">{{ rappels }}</span>{% endif %}</a>
   <a class="onglet" href="/ecartees" {{ 'aria-current=page' if chemin == '/ecartees' }}>Écartées</a>
   <a class="onglet" href="/entreprises" {{ 'aria-current=page' if chemin == '/entreprises' }}>Entreprises</a>
   <a class="onglet" href="/scan" {{ 'aria-current=page' if chemin == '/scan' }}>Dernier scan</a>

@@ -6,9 +6,14 @@ from pathlib import Path
 
 from fastapi import FastAPI, Form, HTTPException, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
+from urllib.parse import quote
 from fastapi.templating import Jinja2Templates
 
-from candidatures.config import Settings
+from candidatures.config import ProfilInvalide, Settings, charger_profil
+from candidatures.preparation import (LIBELLES_PREPARATION, TITRES_PREPARATION, PreparationImpossible,
+                                      TypePreparation, generateur, obtenir_preparations, preparer)
+from candidatures.suivi import (LIBELLES_ETAPE, Etape, ajouter_candidature_manuelle, changer_etape, evenements,
+                                lister_candidatures, mettre_a_jour_suivi, nb_rappels, ouvrir_suivi)
 from candidatures.db import (changer_statut, connecter, derniere_execution, lister_ecartees, lister_offres,
                              obtenir_offre, urls_offre)
 from candidatures.modeles import Statut
@@ -24,7 +29,12 @@ def _json(v):
     return json.loads(v) if v else {}
 
 
-def creer_app(settings: Settings) -> FastAPI:
+_DEFAUT = object()
+
+
+def creer_app(settings: Settings, generer=_DEFAUT) -> FastAPI:
+    if generer is _DEFAUT:
+        generer = generateur(settings)
     app = FastAPI(title="Assistant Candidatures")
     templates = Jinja2Templates(directory=Path(__file__).parent / "templates")
     templates.env.filters["json"] = _json
@@ -34,9 +44,19 @@ def creer_app(settings: Settings) -> FastAPI:
     templates.env.filters["il_y_a"] = il_y_a
     templates.env.filters["infos"] = infos
     templates.env.filters["paragraphes"] = paragraphes
+    templates.env.filters["date_fr"] = lambda iso: datetime.fromisoformat(iso).strftime("%d/%m/%Y") if iso else ""
 
     def conn():
         return closing(connecter(settings.chemin_db))
+
+    def _nb_rappels() -> int:
+        with conn() as c:
+            return nb_rappels(c, date.today())
+
+    templates.env.globals["nb_rappels"] = _nb_rappels
+    templates.env.globals["libelles_etape"] = {e.value: l for e, l in LIBELLES_ETAPE.items()}
+    templates.env.globals["libelles_preparation"] = {t.value: l for t, l in LIBELLES_PREPARATION.items()}
+    templates.env.globals["titres_preparation"] = {t.value: l for t, l in TITRES_PREPARATION.items()}
 
     @app.get("/", response_class=HTMLResponse)
     def liste(request: Request, statut: str | None = None, score_min: str | None = None,
@@ -66,14 +86,19 @@ def creer_app(settings: Settings) -> FastAPI:
                         "depuis": depuis or "", "tri": tri, "contrat": ct or "", "q": q or ""}})
 
     @app.get("/offre/{id}", response_class=HTMLResponse)
-    def fiche(request: Request, id: int):
+    def fiche(request: Request, id: int, erreur: str | None = None):
         with conn() as c:
             o = obtenir_offre(c, id)
             if o is None:
                 raise HTTPException(404, "Offre introuvable")
             urls = urls_offre(c, id)
+            journal = evenements(c, id)
+            preparations = obtenir_preparations(c, id)
         return templates.TemplateResponse(request, "offre.html", {"o": o, "n": _json(o["notation_json"]), "urls": urls,
-                                                               "i": infos(o)})
+                                                               "i": infos(o), "journal": journal,
+                                                               "preparations": preparations,
+                                                               "claude_dispo": generer is not None,
+                                                               "erreur": erreur})
 
     @app.post("/offre/{id}/statut")
     def statut(request: Request, id: int, statut: str = Form(...)):
@@ -82,9 +107,76 @@ def creer_app(settings: Settings) -> FastAPI:
         with conn() as c:
             if obtenir_offre(c, id) is None:
                 raise HTTPException(404, "Offre introuvable")
-            changer_statut(c, id, Statut(statut))
+            if statut == "postule":
+                ouvrir_suivi(c, id, date.today())
+            else:
+                changer_statut(c, id, Statut(statut))
         retour = request.headers.get("referer") or "/"
         return RedirectResponse(retour, status_code=303)
+
+    def _verifier_offre(c, id: int):
+        if obtenir_offre(c, id) is None:
+            raise HTTPException(404, "Offre introuvable")
+
+    @app.post("/offre/{id}/etape")
+    def etape(request: Request, id: int, etape: str = Form(...)):
+        if etape not in {e.value for e in Etape}:
+            raise HTTPException(400, "Étape invalide")
+        with conn() as c:
+            _verifier_offre(c, id)
+            changer_etape(c, id, Etape(etape), date.today())
+        return RedirectResponse(request.headers.get("referer") or f"/offre/{id}", status_code=303)
+
+    @app.post("/offre/{id}/suivi")
+    def suivi(id: int, rappel_le: str = Form(""), contact: str = Form(""), notes: str = Form("")):
+        try:
+            rappel = date.fromisoformat(rappel_le) if rappel_le.strip() else None
+        except ValueError:
+            raise HTTPException(400, "Date de rappel invalide (format AAAA-MM-JJ)")
+        with conn() as c:
+            _verifier_offre(c, id)
+            mettre_a_jour_suivi(c, id, rappel, contact, notes)
+        return RedirectResponse(f"/offre/{id}#suivi", status_code=303)
+
+    @app.post("/offre/{id}/preparer")
+    def preparer_offre(id: int, type: str = Form(...)):
+        if type not in {t.value for t in TypePreparation}:
+            raise HTTPException(400, "Préparation inconnue")
+        with conn() as c:
+            _verifier_offre(c, id)
+            try:
+                if generer is None:
+                    raise PreparationImpossible("La préparation a besoin de Claude : choisissez l'abonnement ou une "
+                                                "clé API avec « uv run candidatures configurer ».")
+                from candidatures.notation import lire_cv
+                try:
+                    profil = charger_profil(settings.chemin_profil)
+                    cv = lire_cv(profil.cv)
+                except ProfilInvalide as e:
+                    raise PreparationImpossible(str(e)) from e
+                preparer(c, id, TypePreparation(type), profil, cv, generer)
+            except PreparationImpossible as e:
+                return RedirectResponse(f"/offre/{id}?erreur={quote(str(e))}#preparation", status_code=303)
+        return RedirectResponse(f"/offre/{id}#prep-{type}", status_code=303)
+
+    @app.get("/candidatures", response_class=HTMLResponse)
+    def candidatures(request: Request):
+        with conn() as c:
+            groupes = lister_candidatures(c, date.today())
+        return templates.TemplateResponse(request, "candidatures.html", {
+            "groupes": groupes, "aujourd_hui": date.today().isoformat()})
+
+    @app.post("/candidatures")
+    def ajouter_candidature(entreprise: str = Form(...), intitule: str = Form(...), url: str = Form(""),
+                            lieu: str = Form(""), contrat: str = Form("INCONNU")):
+        if url.strip() and not _url_valide(url.strip()):
+            raise HTTPException(400, "Le lien doit commencer par http:// ou https://")
+        if not intitule.strip():
+            raise HTTPException(400, "Indiquez l'intitulé du poste")
+        contrat = contrat if contrat in LIBELLES_CONTRAT else "INCONNU"
+        with conn() as c:
+            id_ = ajouter_candidature_manuelle(c, entreprise, intitule, url, lieu, contrat, date.today())
+        return RedirectResponse(f"/offre/{id_}", status_code=303)
 
     @app.get("/ecartees", response_class=HTMLResponse)
     def ecartees(request: Request):

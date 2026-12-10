@@ -42,6 +42,75 @@
     </form>
   </div>
 </div>
+{% set finale = o.etape in ('offre', 'refus', 'abandon') %}
+<section class="carte" id="suivi">
+  <h2 style="margin-top:0">Suivi de la candidature</h2>
+  {% if o.statut != 'postule' %}
+  <p style="margin-top:0">Pas encore de candidature pour cette offre.</p>
+  <form method="post" action="/offre/{{ o.id }}/statut"><button class="principal" name="statut" value="postule">J'ai postulé</button></form>
+  {% else %}
+  <p style="margin-top:0">
+    <span class="etape-courante">{{ libelles_etape.get(o.etape, "Candidature envoyée") }}</span>
+    {% if o.postule_le %}<span class="doux">, candidature envoyée le {{ o.postule_le|date_fr }}</span>{% endif %}
+  </p>
+  <form method="post" action="/offre/{{ o.id }}/etape" class="statuts" aria-label="Changer l'étape">
+    {% for k, v in libelles_etape.items() %}<button name="etape" value="{{ k }}" class="{{ 'actif' if o.etape == k }}" {{ 'aria-pressed=true' if o.etape == k }}>{{ v }}</button>{% endfor %}
+  </form>
+  <form method="post" action="/offre/{{ o.id }}/suivi" class="suivi-champs">
+    <label>Prochain rappel{% if not finale %} (relance, entretien…){% endif %}<input type="date" name="rappel_le" value="{{ o.rappel_le or '' }}"></label>
+    <label>Contact<input type="text" name="contact" value="{{ o.contact or '' }}" placeholder="Nom, poste, courriel"></label>
+    <label class="large">Notes<textarea name="notes" rows="3" placeholder="Ce qui s'est dit, ce qu'il faut préparer…">{{ o.notes or '' }}</textarea></label>
+    <div><button class="principal">Enregistrer</button></div>
+  </form>
+  {% if journal %}
+  <h3 class="petit-titre">Historique</h3>
+  <ol class="journal">{% for e in journal %}<li><span class="doux">{{ e.date|date_fr }}</span> {{ e.texte }}</li>{% endfor %}</ol>
+  {% endif %}
+  {% endif %}
+</section>
+
+<section class="carte" id="preparation">
+  <h2 style="margin-top:0">Préparer avec Claude</h2>
+  {% if erreur %}<p class="erreur" role="alert">{{ erreur }}</p>{% endif %}
+  <p class="doux" style="margin-top:0">Claude s'appuie sur votre CV, l'annonce et son analyse. Relisez toujours : les passages « [à compléter] » sont à remplir par vous.
+  {% if not claude_dispo %}<br><b>Indisponible sans Claude</b> : choisissez l'abonnement ou une clé API avec <code>uv run candidatures configurer</code>.{% endif %}</p>
+  <form method="post" action="/offre/{{ o.id }}/preparer" class="statuts prep-boutons" data-attente>
+    {% for k, v in libelles_preparation.items() %}<button name="type" value="{{ k }}" {{ 'disabled' if not claude_dispo }}>{{ ('Régénérer : ' ~ titres_preparation[k]|lower) if k in preparations else v }}</button>{% endfor %}
+  </form>
+  <p class="doux attente" hidden>Claude rédige… cela prend en général 20 à 60 secondes. Ne fermez pas la page.</p>
+  {% for k, titre in titres_preparation.items() %}{% if k in preparations %}{% set p = preparations[k] %}
+  <article class="prep" id="prep-{{ k }}">
+    <div class="prep-tete"><h3>{{ titre }}</h3>
+      <span class="doux">rédigé le {{ p.cree_le|date_fr }}</span>
+      <button type="button" class="copier" data-cible="texte-{{ k }}">Copier</button></div>
+    <div class="prep-texte" id="texte-{{ k }}">{{ p.texte }}</div>
+  </article>
+  {% endif %}{% endfor %}
+</section>
+<style>
+.etape-courante{font-weight:700;padding:2px 10px;border-radius:999px;background:var(--accent-fond);color:var(--accent)}
+.suivi-champs{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px 16px;margin-top:16px}
+.suivi-champs label{display:flex;flex-direction:column;gap:4px;font-size:.85rem;color:var(--doux)}
+.suivi-champs .large{grid-column:1/-1}
+.petit-titre{font-size:.95rem;margin:18px 0 6px}
+.journal{margin:0;padding-left:1.2em}.journal li{margin:2px 0}
+.prep{border-top:1px solid var(--trait);margin-top:16px;padding-top:14px}
+.prep-tete{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 12px}.prep-tete h3{margin:0;font-size:1rem}
+.prep-tete .copier{margin-left:auto}
+.prep-texte{white-space:pre-wrap;max-width:72ch;margin-top:10px;line-height:1.6}
+</style>
+<script>
+document.querySelectorAll("form[data-attente]").forEach(f => f.addEventListener("submit", () => {
+  setTimeout(() => f.querySelectorAll("button").forEach(b => b.disabled = true), 0);
+  f.parentElement.querySelector(".attente").hidden = false;
+}));
+document.querySelectorAll("button.copier").forEach(b => b.addEventListener("click", async () => {
+  try { await navigator.clipboard.writeText(document.getElementById(b.dataset.cible).innerText); b.textContent = "Copié"; }
+  catch (e) { b.textContent = "Copie impossible : sélectionnez le texte"; }
+  setTimeout(() => b.textContent = "Copier", 2500);
+}));
+</script>
+
 <div class="carte description">
   <h2 style="margin-top:0">Annonce</h2>
   {% for p in o.description|paragraphes %}<p>{{ p }}</p>{% else %}<p class="doux">Aucune description fournie par la source.</p>{% endfor %}

@@ -41,6 +41,7 @@ class Settings(BaseModel):
     plafond_notations: int = 150
     plafond_extractions: int = 60
     modele_decouverte: str = "claude-sonnet-5-5"
+    modele_preparation: str = "claude-sonnet-5-5"
     moteur_ia: Literal["api", "abonnement", "aucun"] = "api"
     claude_bin: str | None = None
     seuil_email: int = 70

@@ -62,6 +62,18 @@ Ensuite, ouvrez **http://localhost:8765** (pensez à l'ajouter à vos favoris).
 - **Le lundi à 7h30**, Claude cherche des PME et startups de vos domaines. Validez-les dans l'onglet **Entreprises** : *Suivre* les ajoute aux scans, *Refuser* les écarte pour de bon.
 - **Onglet Écartées** : les offres filtrées, avec la raison. C'est utile pour ajuster votre profil.
 
+## Suivre et préparer vos candidatures
+
+- **Cliquez « Postulé »** sur une offre quand vous envoyez votre candidature. Elle apparaît dans l'onglet **Candidatures**, avec un rappel de relance une semaine plus tard. Le nombre de rappels du jour s'affiche à côté de l'onglet.
+- **Sur la fiche de l'offre**, notez l'étape (relancée, entretien, offre reçue, refusée…), la date du prochain rappel, le contact et vos notes. L'historique garde chaque étape.
+- **Une candidature faite ailleurs** (site d'une entreprise, salon…) s'ajoute en bas de l'onglet Candidatures.
+- **« Préparer avec Claude »**, sur la fiche, rédige à la demande :
+  - une lettre de motivation, un message court et les points du CV à mettre en avant ;
+  - une préparation d'entretien : présentation, questions probables avec pistes de réponse, questions à poser ;
+  - un courriel de relance.
+
+  Claude s'appuie sur votre CV et l'annonce, n'invente rien et marque « [à compléter] » ce qu'il ne sait pas. Relisez toujours avant d'envoyer. Chaque rédaction prend 20 à 60 secondes et consomme du quota Claude.
+
 ## Commandes utiles
 
 Ouvrez un terminal, puis `cd ~/assistant-candidatures` :
@@ -118,6 +130,7 @@ Attention : relancer `configurer` réécrit le texte `recherche`.
 | `MODELE_IA` | modèle de notation (`claude-haiku-5-5`) |
 | `PLAFOND_NOTATIONS` / `PLAFOND_EXTRACTIONS` | notes / lectures de pages par jour (150 / 60) |
 | `MODELE_DECOUVERTE` | modèle de la découverte (`claude-sonnet-5-5`) |
+| `MODELE_PREPARATION` | modèle qui rédige lettres, préparations d'entretien et relances (`claude-sonnet-5-5`) |
 | `EMAIL_ACTIF`, `SMTP_USER`, `SMTP_APP_PASSWORD`, `EMAIL_DEST`, `SEUIL_EMAIL` | email récapitulatif via Gmail (désactivé par défaut) |
 | `PORT` | port de la page web (8765) |
 

@@ -209,3 +209,84 @@ def test_recherche_par_mot(client_infos):
 def test_fiche_affiche_infos(client_infos):
     t = client_infos.get("/offre/2").text
     assert "27–33 k€/an" in t and "Grenoble" in t and "CDI" in t
+
+
+# --- Suivi et préparation -------------------------------------------------------------------------------
+from datetime import date as _date
+
+
+def test_postuler_ouvre_le_suivi(client, settings):
+    client.post("/offre/1/statut", data={"statut": "postule"})
+    o = obtenir_offre(connecter(settings.chemin_db), 1)
+    assert o["etape"] == "envoyee" and o["postule_le"] == _date.today().isoformat()
+    t = client.get("/candidatures").text
+    assert "Offre bas" in t and "Candidature envoyée" in t
+
+
+def test_changer_etape_et_suivi(client, settings):
+    client.post("/offre/1/statut", data={"statut": "postule"})
+    assert client.post("/offre/1/etape", data={"etape": "entretien"}, follow_redirects=False).status_code == 303
+    client.post("/offre/1/suivi", data={"rappel_le": "2027-01-05", "contact": "Mme Durand", "notes": "Visio"})
+    o = obtenir_offre(connecter(settings.chemin_db), 1)
+    assert (o["etape"], o["rappel_le"], o["contact"], o["notes"]) == ("entretien", "2027-01-05", "Mme Durand", "Visio")
+    t = client.get("/offre/1").text
+    assert "Mme Durand" in t and "Entretien" in t and "Candidature envoyée" in t  # journal
+    assert client.post("/offre/1/etape", data={"etape": "nimporte"}).status_code == 400
+    assert client.post("/offre/1/suivi", data={"rappel_le": "pas-une-date"}).status_code == 400
+
+
+def test_rappel_echu_dans_la_navigation(client, settings):
+    client.post("/offre/1/statut", data={"statut": "postule"})
+    client.post("/offre/1/suivi", data={"rappel_le": "2020-01-01", "contact": "", "notes": ""})
+    t = client.get("/").text
+    assert "Candidatures" in t and 'class="compteur"' in t
+    assert "À faire" in client.get("/candidatures").text
+
+
+def test_ajout_candidature_manuelle_web(client, settings):
+    r = client.post("/candidatures", data={"entreprise": "H2 SAS", "intitule": "Ingénieur H2", "url": "https://h2.fr",
+                                           "lieu": "Lyon", "contrat": "CDI"}, follow_redirects=False)
+    assert r.status_code == 303
+    assert "Ingénieur H2" in client.get("/candidatures").text
+    assert client.post("/candidatures", data={"entreprise": "X", "intitule": "Y", "url": "javascript:x",
+                                              "lieu": "", "contrat": "CDI"}).status_code == 400
+
+
+def _client_prep(settings, generer):
+    return TestClient(creer_app(settings, generer=generer))
+
+
+def test_preparer_depuis_la_fiche(client, settings, tmp_path, monkeypatch):
+    from candidatures.preparation import Texte
+    cv = tmp_path / "cv.txt"
+    cv.write_text("CV de test")
+    profil = tmp_path / "profil.yaml"
+    profil.write_text(f"postes: [{{intitule: PV}}]\nlieu: {{ville: Paris, code_postal: '75001'}}\ncontrats: [CDI]\ncv: {cv}\n")
+    settings.chemin_profil = profil
+    appels = []
+    c = _client_prep(settings, lambda invite, systeme: (appels.append(systeme) or (Texte(texte="Madame, Monsieur,\nJe postule."), 0.01)))
+    r = c.post("/offre/1/preparer", data={"type": "candidature"}, follow_redirects=False)
+    assert r.status_code == 303 and "CV de test" in appels[0]
+    t = c.get("/offre/1").text
+    assert "Je postule." in t and "Copier" in t and "Régénérer" in t
+
+
+def test_preparer_sans_claude(client, settings):
+    c = _client_prep(settings, None)
+    r = c.post("/offre/1/preparer", data={"type": "entretien"})
+    assert r.status_code == 200 and "Claude" in r.text
+    assert "disabled" in c.get("/offre/1").text
+
+
+def test_preparer_erreur_affichee(client, settings, tmp_path):
+    from candidatures.claude_code import QuotaAtteint
+    cv = tmp_path / "cv.txt"
+    cv.write_text("CV")
+    profil = tmp_path / "profil.yaml"
+    profil.write_text(f"postes: [{{intitule: PV}}]\nlieu: {{ville: Paris, code_postal: '75001'}}\ncontrats: [CDI]\ncv: {cv}\n")
+    settings.chemin_profil = profil
+
+    def panne(invite, systeme):
+        raise QuotaAtteint("limite")
+    t = _client_prep(settings, panne).post("/offre/1/preparer", data={"type": "relance"}).text
+    assert "Quota Claude atteint" in t

@@ -71,6 +71,20 @@ CREATE TABLE IF NOT EXISTS compteurs (
     valeur INTEGER NOT NULL DEFAULT 0,
     PRIMARY KEY (jour, cle)
 );
+CREATE TABLE IF NOT EXISTS evenements (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    offre_id INTEGER NOT NULL REFERENCES offres(id),
+    date TEXT NOT NULL,
+    texte TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS preparations (
+    offre_id INTEGER NOT NULL REFERENCES offres(id),
+    type TEXT NOT NULL,
+    texte TEXT NOT NULL,
+    cree_le TEXT NOT NULL,
+    cout_usd REAL,
+    PRIMARY KEY (offre_id, type)
+);
 CREATE TABLE IF NOT EXISTS geo_cache (
     cle TEXT PRIMARY KEY,
     lat REAL,
@@ -95,11 +109,15 @@ def connecter(chemin: Path) -> sqlite3.Connection:
     return conn
 
 
+_COLONNES_AJOUTEES = ["emailee_le", "etape", "postule_le", "rappel_le", "contact", "notes"]
+
+
 def _migrer(conn) -> None:
     colonnes = {r[1] for r in conn.execute("PRAGMA table_info(offres)")}
-    if "emailee_le" not in colonnes:
-        conn.execute("ALTER TABLE offres ADD COLUMN emailee_le TEXT")
-        conn.commit()
+    for c in _COLONNES_AJOUTEES:
+        if c not in colonnes:
+            conn.execute(f"ALTER TABLE offres ADD COLUMN {c} TEXT")
+    conn.commit()
 
 
 def _valeurs(offre: Offre) -> dict:
@@ -151,7 +169,7 @@ def offres_a_noter(conn, limite: int) -> list[sqlite3.Row]:
     if limite <= 0:
         return []
     return conn.execute(
-        "SELECT * FROM offres WHERE etat_filtre='retenue' AND doublon_de IS NULL AND score IS NULL "
+        "SELECT * FROM offres WHERE etat_filtre='retenue' AND doublon_de IS NULL AND score IS NULL AND source != 'manuelle' "
         "ORDER BY date_detection DESC, id DESC LIMIT ?", (limite,)).fetchall()
 
 
