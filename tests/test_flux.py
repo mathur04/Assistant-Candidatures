@@ -58,3 +58,44 @@ def test_source_ats_nom_source():
     ("https://www.sunr.fr/recrutement", "generique"), (None, "non_pris_en_charge"), ("", "non_pris_en_charge")])
 def test_detecter_outil(url, outil):
     assert detecter_outil(url) == outil
+
+
+def _rss(*items):
+    corps = "".join(f"<item><title>{t}</title><link>https://edfrecrute.edf.fr/offre?idOffre={i}</link>"
+                    f"<description>d</description></item>" for i, t in items)
+    return f"<rss><channel>{corps}</channel></rss>".encode()
+
+
+def test_edf_flux_par_filiale_et_specialite(respx_mock, profil):
+    """Le flux général d'EDF ne donne que les 20 dernières offres du groupe : on lit aussi un flux par filiale."""
+    from candidatures.sources.flux import FLUX_TALENTSOFT
+    pages = {"": _rss(("1", "2026-1 - Ingénieur réseaux F/H")),
+             "Rss_SalaryRange=35961": _rss(("2", "2026-2 - Chargé d'affaires éolien F/H")),
+             "Rss_SalaryRange=33360": _rss(("1", "2026-1 - Ingénieur réseaux F/H")),
+             "Rss_Specialisation=35007": _rss(("3", "FRA-REC-2026-28545 - Ingénieur nucléaire F/H"))}
+
+    def repondre(requete):
+        cle = "&".join(f"{k}={v}" for k, v in requete.url.params.items() if k != "LCID")
+        return httpx.Response(200, content=pages.get(cle, _rss()))
+    route = respx_mock.get(url__startswith="https://edfrecrute.edf.fr/handlers/offerRss.ashx").mock(side_effect=repondre)
+    offres = SourceTalentsoft("EDF", "https://edfrecrute.edf.fr", httpx.Client()).recuperer(profil)
+    assert route.call_count == 1 + len(FLUX_TALENTSOFT["edfrecrute.edf.fr"])
+    par_id = {o.source_id: o for o in offres}
+    assert set(par_id) == {"1", "2", "3"}
+    assert par_id["2"].entreprise == "EDF power solutions" and par_id["1"].entreprise == "Enedis"
+    assert par_id["3"].entreprise == "EDF" and par_id["3"].intitule == "Ingénieur nucléaire F/H"
+
+
+def test_talentsoft_autre_site_un_seul_flux(respx_mock, profil):
+    route = respx_mock.get(url__startswith="https://x.talent-soft.com/").respond(content=_rss(("9", "Poste")))
+    SourceTalentsoft("X", "https://x.talent-soft.com", httpx.Client()).recuperer(profil)
+    assert route.call_count == 1
+
+
+def test_talentsoft_flux_secondaire_en_erreur_ignore(respx_mock, profil):
+    def repondre(requete):
+        if "Rss_" in str(requete.url):
+            return httpx.Response(500)
+        return httpx.Response(200, content=_rss(("1", "2026-1 - Poste")))
+    respx_mock.get(url__startswith="https://edfrecrute.edf.fr/").mock(side_effect=repondre)
+    assert len(SourceTalentsoft("EDF", "https://edfrecrute.edf.fr", httpx.Client()).recuperer(profil)) == 1

@@ -104,7 +104,7 @@ Attention : relancer `configurer` réécrit le texte `recherche`.
 
 ### Sources
 
-- **Grands groupes** (`config/grands_groupes.yaml`) : EDF (Enedis, Dalkia…), Engie, TotalEnergies, Voltalia, Neoen, Q ENERGY, Framatome, Vestas, RTE… Leurs offres passent par des flux (Talentsoft, SuccessFactors, Workable) ou sont lues sur leur page carrières par Claude.
+- **Grands groupes** (`config/grands_groupes.yaml`) : EDF (avec Enedis, EDF power solutions, Dalkia, Framatome… lus filiale par filiale), Engie, TotalEnergies, Voltalia, Neoen, Q ENERGY, Framatome, Vestas, RTE… Leurs offres passent par des flux (Talentsoft, SuccessFactors, Workable) ou sont lues sur leur page carrières par Claude.
 - **PME et startups** découvertes chaque semaine, puis validées par vous.
 - **Pages carrières de votre choix** (`entreprises_suivies` dans le profil, ou le formulaire de l'onglet Entreprises).
 - **France Travail et Adzuna** (facultatif) : demandez des clés sur [francetravail.io](https://francetravail.io) (API « Offres d'emploi v2 ») et sur [developer.adzuna.com](https://developer.adzuna.com), puis renseignez-les dans `.env` (`FT_CLIENT_ID`, `FT_CLIENT_SECRET`, `ADZUNA_APP_ID`, `ADZUNA_APP_KEY`).
