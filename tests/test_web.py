@@ -290,3 +290,71 @@ def test_preparer_erreur_affichee(client, settings, tmp_path):
         raise QuotaAtteint("limite")
     t = _client_prep(settings, panne).post("/offre/1/preparer", data={"type": "relance"}).text
     assert "Quota Claude atteint" in t
+
+
+# --- Profil ---------------------------------------------------------------------------------------------
+import shutil as _shutil
+
+import yaml as _yaml
+
+
+@pytest.fixture
+def client_profil(settings, tmp_path):
+    config = tmp_path / "config"
+    config.mkdir()
+    _shutil.copyfile("config/profil.exemple.yaml", config / "profil.exemple.yaml")
+    (config / "cv.txt").write_text("CV", encoding="utf-8")
+    profil = _yaml.safe_load(open("config/profil.exemple.yaml", encoding="utf-8"))
+    profil.update(prenom="Alex", cv=str(config / "cv.txt"))
+    (config / "profil.yaml").write_text(_yaml.safe_dump(profil, allow_unicode=True), encoding="utf-8")
+    settings.chemin_profil = config / "profil.yaml"
+    return TestClient(creer_app(settings, generer=None))
+
+
+def _donnees(**kw):
+    d = {"prenom": "Alex", "ville": "Lille", "code_postal": "59000", "rayon_km": "80", "teletravail": "partiel",
+         "contrats": ["CDI", "STAGE"], "stage_debut": "2027-04", "stage_duree": "6", "domaines": ["solaire", "hydrogene"],
+         "mots_exclus": "alternance", "mots_cles": "", "salaire_min": "", "recherche": "Je cherche du PV."}
+    d.update(kw)
+    return d
+
+
+def test_page_profil(client_profil):
+    t = client_profil.get("/profil").text
+    assert 'value="Alex"' in t and "Hydrogène" in t and "cv.txt" in t and 'aria-current=page' in t
+
+
+def test_modifier_profil(client_profil, settings):
+    r = client_profil.post("/profil", data=_donnees(), follow_redirects=False)
+    assert r.status_code == 303
+    p = _yaml.safe_load(settings.chemin_profil.read_text(encoding="utf-8"))
+    assert p["lieu"]["ville"] == "Lille" and p["lieu"]["rayon_km"] == 80
+    assert {x.get("domaine") for x in p["postes"]} == {"solaire", "hydrogene"}
+    assert "Profil enregistré" in client_profil.get("/profil?ok=profil").text
+
+
+def test_modifier_profil_erreur(client_profil, settings):
+    avant = settings.chemin_profil.read_text(encoding="utf-8")
+    t = client_profil.post("/profil", data=_donnees(code_postal="abc")).text
+    assert "code postal" in t and 'value="Lille"' in t  # saisie conservée
+    assert settings.chemin_profil.read_text(encoding="utf-8") == avant
+
+
+def test_remplacer_cv_web(client_profil, settings):
+    r = client_profil.post("/profil/cv", files={"fichier": ("mon cv.txt", "Nouveau CV".encode(), "text/plain")},
+                           follow_redirects=False)
+    assert r.status_code == 303
+    p = _yaml.safe_load(settings.chemin_profil.read_text(encoding="utf-8"))
+    assert open(p["cv"], encoding="utf-8").read() == "Nouveau CV"
+    t = client_profil.post("/profil/cv", files={"fichier": ("cv.docx", b"x", "application/octet-stream")}).text
+    assert "PDF" in t
+
+
+def test_sauvegarder_et_utiliser_profil(client_profil, settings):
+    client_profil.post("/profil/sauvegarder", data={"nom": "Stage 2027"})
+    client_profil.post("/profil", data=_donnees(ville="Brest", code_postal="29200"))
+    assert "stage-2027" in client_profil.get("/profil").text
+    client_profil.post("/profil/utiliser", data={"ident": "stage-2027"})
+    p = _yaml.safe_load(settings.chemin_profil.read_text(encoding="utf-8"))
+    assert p["lieu"]["ville"] == "Paris"
+    assert "introuvable" in client_profil.post("/profil/utiliser", data={"ident": "../x"}).text

@@ -1,0 +1,114 @@
+{% extends "base.html" %}
+{% block contenu %}
+<style>
+.mise-en-page{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:20px;align-items:start}
+.bloc{background:var(--carte);border:1px solid var(--trait);border-radius:12px;padding:18px 20px;margin-bottom:16px}
+.bloc h2{margin:0 0 4px;font-size:1.1rem}.bloc>p.doux{margin:0 0 14px;font-size:.92rem}
+.champs{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px 16px}
+.champs label,.colonne label{display:flex;flex-direction:column;gap:4px;font-size:.88rem;color:var(--doux)}
+.champs .large{grid-column:1/-1}
+.cases{display:flex;flex-wrap:wrap;gap:8px}
+.cases label{display:flex;align-items:center;gap:8px;padding:7px 12px;border:1px solid var(--trait);border-radius:8px;
+  cursor:pointer;color:var(--encre);font-size:.95rem;background:var(--carte)}
+.cases label:has(input:checked){border-color:var(--accent);background:var(--accent-fond)}
+.cases input{accent-color:var(--accent);width:16px;height:16px}
+.domaines{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:8px}
+.ligne-case{display:flex;align-items:center;gap:8px;margin-top:8px;font-size:.9rem;color:var(--encre)}
+details.avance summary{cursor:pointer;font-weight:700}
+details.avance[open] summary{margin-bottom:12px}
+.barre{position:sticky;bottom:0;display:flex;gap:12px;align-items:center;padding:12px 0;background:var(--fond)}
+.colonne .bloc form{display:flex;flex-direction:column;gap:10px}
+.profils{list-style:none;margin:0 0 12px;padding:0}
+.profils li{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--trait)}
+input[type=file]{font-size:.85rem;max-width:100%}
+@media (max-width:820px){.mise-en-page{grid-template-columns:1fr}}
+</style>
+
+<h1>Votre profil</h1>
+<p class="doux" style="margin:0 0 18px">Ce que l'app cherche pour vous et ce que Claude lit pour noter. Les changements s'appliquent dès le prochain scan.</p>
+{% if ok %}<p class="succes" role="status">{{ ok }}</p>{% endif %}
+{% if erreur %}<p class="erreur" role="alert">{{ erreur }}</p>{% endif %}
+{% if not existe %}<p class="erreur">Aucun profil enregistré pour l'instant : le formulaire part du profil par défaut. Enregistrez-le pour le créer.</p>{% endif %}
+
+<div class="mise-en-page">
+<form method="post" action="/profil">
+  <section class="bloc">
+    <h2>Vous et votre zone</h2>
+    <p class="doux">La distance se compte depuis votre ville. Laissez-la vide pour chercher dans toute la France.</p>
+    <div class="champs">
+      <label>Prénom<input type="text" name="prenom" value="{{ f.prenom }}"></label>
+      <label>Ville<input type="text" name="ville" value="{{ f.ville }}" required></label>
+      <label>Code postal<input type="text" name="code_postal" value="{{ f.code_postal }}" inputmode="numeric" pattern="\d{5}" required></label>
+      <label>Distance maximale (km)<input type="number" name="rayon_km" min="1" value="{{ f.rayon_km if f.rayon_km is not none }}" placeholder="Toute la France"></label>
+      <label>Télétravail<select name="teletravail">{% for k, v in [("partiel", "Partiel"), ("oui", "Oui, total"), ("non", "Non")] %}<option value="{{ k }}" {{ 'selected' if f.teletravail == k }}>{{ v }}</option>{% endfor %}</select></label>
+    </div>
+  </section>
+
+  <section class="bloc">
+    <h2>Ce que vous cherchez</h2>
+    <p class="doux">Sans « Stage », les offres de stage sont écartées.</p>
+    <div class="cases">
+      {% for k, v in [("STAGE", "Stage"), ("CDI", "CDI"), ("CDD", "CDD"), ("INTERIM", "Intérim"), ("FREELANCE", "Freelance")] %}
+      <label><input type="checkbox" name="contrats" value="{{ k }}" {{ 'checked' if k in f.contrats }}>{{ v }}</label>
+      {% endfor %}
+    </div>
+    <div class="champs" style="margin-top:14px">
+      <label>Début du stage<input type="month" name="stage_debut" value="{{ f.stage_debut }}"></label>
+      <label>Durée du stage (mois)<input type="number" name="stage_duree" min="1" max="12" value="{{ f.stage_duree }}"></label>
+    </div>
+  </section>
+
+  <section class="bloc">
+    <h2>Domaines</h2>
+    <p class="doux">Les intitulés d'offres sont cherchés dans les domaines cochés.</p>
+    <div class="cases domaines">
+      {% for k, v in domaines.items() %}<label><input type="checkbox" name="domaines" value="{{ k }}" {{ 'checked' if k in f.domaines }}>{{ v }}</label>{% endfor %}
+    </div>
+  </section>
+
+  <section class="bloc">
+    <h2>En quelques phrases</h2>
+    <p class="doux">Claude lit ce texte pour noter chaque offre : précisez vos priorités, ce qui vous attire, ce que vous voulez éviter.</p>
+    <label class="champs"><textarea name="recherche" rows="5" class="large">{{ f.recherche }}</textarea></label>
+    <label class="ligne-case"><input type="checkbox" name="reecrire_recherche" value="1">Réécrire ce texte à partir de mes choix ci-dessus</label>
+  </section>
+
+  <section class="bloc">
+    <details class="avance" {{ 'open' if f.mots_cles or f.salaire_min }}>
+      <summary>Réglages avancés</summary>
+      <div class="champs">
+        <label class="large">Mots qui écartent une offre (séparés par des virgules)<input type="text" name="mots_exclus" value="{{ f.mots_exclus }}"></label>
+        <label class="large">Mots-clés importants pour Claude (ils n'écartent rien)<input type="text" name="mots_cles" value="{{ f.mots_cles }}" placeholder="PVsyst, AutoCAD, HTA…"></label>
+        <label>Salaire minimum (€ brut/an)<input type="number" name="salaire_min" min="0" step="1000" value="{{ f.salaire_min if f.salaire_min is not none }}"></label>
+      </div>
+    </details>
+  </section>
+
+  <div class="barre"><button class="principal">Enregistrer le profil</button><a href="/profil">Annuler les modifications</a></div>
+</form>
+
+<aside class="colonne">
+  <section class="bloc">
+    <h2>CV</h2>
+    <p class="doux">{% if cv_present %}Actuel : <b>{{ cv }}</b>{% else %}Aucun CV trouvé : ajoutez-en un pour que Claude puisse noter.{% endif %}</p>
+    <form method="post" action="/profil/cv" enctype="multipart/form-data">
+      <label>Nouveau CV (PDF ou texte, 10 Mo max.)<input type="file" name="fichier" accept=".pdf,.txt,.md" required></label>
+      <button>Remplacer le CV</button>
+    </form>
+  </section>
+
+  <section class="bloc">
+    <h2>Profils enregistrés</h2>
+    <p class="doux">Gardez plusieurs versions, par exemple « Stage » et « CDI », et passez de l'une à l'autre.</p>
+    {% if profils %}
+    <ul class="profils">{% for p in profils %}<li><span>{{ p }}</span>
+      <form method="post" action="/profil/utiliser"><button name="ident" value="{{ p }}">Utiliser</button></form></li>{% endfor %}</ul>
+    {% endif %}
+    <form method="post" action="/profil/sauvegarder">
+      <label>Enregistrer le profil actuel sous<input type="text" name="nom" placeholder="Ex. : Stage été 2027" required></label>
+      <button>Enregistrer sous ce nom</button>
+    </form>
+  </section>
+</aside>
+</div>
+{% endblock %}

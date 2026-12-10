@@ -62,6 +62,12 @@ Ensuite, ouvrez **http://localhost:8765** (pensez à l'ajouter à vos favoris).
 - **Le lundi à 7h30**, Claude cherche des PME et startups de vos domaines. Validez-les dans l'onglet **Entreprises** : *Suivre* les ajoute aux scans, *Refuser* les écarte pour de bon.
 - **Onglet Écartées** : les offres filtrées, avec la raison. C'est utile pour ajuster votre profil.
 
+## Modifier votre profil
+
+L'onglet **Profil** de la page web permet de tout changer sans terminal : ville et distance, stage ou CDI/CDD (avec les dates du stage), domaines, texte lu par Claude, mots qui écartent une offre, salaire minimum. Le bouton **Remplacer le CV** change votre CV (PDF ou texte).
+
+**Profils enregistrés** : enregistrez le profil actuel sous un nom (« Stage été 2027 », « CDI »…), puis passez de l'un à l'autre avec **Utiliser**. La version précédente est toujours gardée dans `config/profil.avant-web.yaml`. Les changements s'appliquent dès le prochain scan.
+
 ## Suivre et préparer vos candidatures
 
 - **Cliquez « Postulé »** sur une offre quand vous envoyez votre candidature. Elle apparaît dans l'onglet **Candidatures**, avec un rappel de relance une semaine plus tard. Le nombre de rappels du jour s'affiche à côté de l'onglet.
@@ -80,7 +86,7 @@ Ouvrez un terminal, puis `cd ~/assistant-candidatures` :
 
 | Pour… | Tapez |
 |---|---|
-| Changer vos réponses (ville, domaines, stage, CV…) | `uv run candidatures configurer` |
+| Changer vos réponses (ville, domaines, stage, CV…) | onglet **Profil** de la page web, ou `uv run candidatures configurer` |
 | Installer la dernière version (profil, CV et offres conservés) | `uv run candidatures mettre-a-jour` |
 | Lancer un scan tout de suite | `uv run candidatures scan` |
 | Chercher de nouvelles entreprises tout de suite | `uv run candidatures decouvrir` |

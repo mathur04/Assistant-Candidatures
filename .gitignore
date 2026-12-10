@@ -9,3 +9,5 @@ __pycache__/
 config/profil.avant-*.yaml
 .fichiers-installes
 .DS_Store
+config/profils/
+config/.cv-nouveau.*

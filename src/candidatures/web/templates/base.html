@@ -32,7 +32,7 @@ h1{font-size:1.6rem;line-height:1.25;margin:0 0 4px}
 h2{font-size:1.15rem;margin:28px 0 10px}
 .doux{color:var(--doux)}
 input,select,button{font:inherit;color:var(--encre)}
-input[type=search],input[type=number],input[type=date],input[type=text],input[type=url],select{
+input[type=search],input[type=number],input[type=date],input[type=month],input[type=text],input[type=url],select{
   padding:8px 10px;border:1px solid var(--trait);border-radius:8px;background:var(--carte)}
 button,.bouton{cursor:pointer;padding:6px 12px;border:1px solid var(--trait);border-radius:999px;background:var(--carte);
   text-decoration:none;display:inline-block;font-size:.9rem;color:var(--encre)}
@@ -56,6 +56,7 @@ section{margin-bottom:28px}
 .infos .inconnu{background:none;border:1px dashed var(--trait);color:var(--doux)}
 .compteur{display:inline-block;min-width:1.4em;padding:0 6px;border-radius:999px;background:var(--signal);
   color:var(--signal-encre);font-size:.78rem;font-weight:700;text-align:center;margin-left:2px}
+.succes{border-left:4px solid var(--bon);background:var(--carte);padding:10px 14px;border-radius:8px;margin:0 0 16px}
 .erreur{border-left:4px solid var(--faible);background:var(--carte);padding:10px 14px;border-radius:8px;margin:0 0 16px}
 textarea{font:inherit;color:var(--encre);padding:8px 10px;border:1px solid var(--trait);border-radius:8px;background:var(--carte);width:100%}
 .score{font-weight:700;font-variant-numeric:tabular-nums}
@@ -72,6 +73,7 @@ textarea{font:inherit;color:var(--encre);padding:8px 10px;border:1px solid var(-
   <a class="onglet" href="/ecartees" {{ 'aria-current=page' if chemin == '/ecartees' }}>Écartées</a>
   <a class="onglet" href="/entreprises" {{ 'aria-current=page' if chemin == '/entreprises' }}>Entreprises</a>
   <a class="onglet" href="/scan" {{ 'aria-current=page' if chemin == '/scan' }}>Dernier scan</a>
+  <a class="onglet" href="/profil" {{ 'aria-current=page' if chemin == '/profil' }}>Profil</a>
 </nav></header>
 <main>{% block contenu %}{% endblock %}</main>
 </body>

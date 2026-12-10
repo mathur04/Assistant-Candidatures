@@ -16,7 +16,7 @@ import httpx
 # Compte et dépôt GitHub où le projet est publié (à renseigner aussi dans install.sh et install.ps1).
 DEPOT_GITHUB = "mathur04/Assistant-Candidatures"
 DEPOT_NON_CONFIGURE = "VOTRE-COMPTE/"
-PROTEGES = ("config/profil.yaml", "config/cv.*", ".env", ".venv", ".venv/*", ".git", ".git/*",
+PROTEGES = ("config/profil.yaml", "config/cv.*", "config/profils/*", "config/profil.avant-*.yaml", ".env", ".venv", ".venv/*", ".git", ".git/*",
             ".superpowers", ".superpowers/*")
 MANIFESTE = ".fichiers-installes"
 

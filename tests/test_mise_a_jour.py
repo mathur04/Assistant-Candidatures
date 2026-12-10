@@ -102,3 +102,8 @@ def test_scripts_installation_coherents():
         assert script.index("candidatures configurer") < script.index("candidatures installer")
         assert "playwright install chromium" in script
     assert subprocess.run(["sh", "-n", str(RACINE / "install.sh")]).returncode == 0
+
+
+def test_profils_enregistres_proteges():
+    from candidatures.mise_a_jour import _protege
+    assert _protege("config/profils/stage-2027.yaml") and _protege("config/profil.avant-web.yaml")

@@ -4,12 +4,15 @@ from contextlib import closing
 from datetime import date, datetime, timedelta
 from pathlib import Path
 
-from fastapi import FastAPI, Form, HTTPException, Request
+from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import HTMLResponse, RedirectResponse
 from urllib.parse import quote
 from fastapi.templating import Jinja2Templates
 
-from candidatures.config import ProfilInvalide, Settings, charger_profil
+from candidatures.config import DOMAINES, ProfilInvalide, Settings, charger_profil
+from candidatures.edition_profil import (EditionImpossible, Formulaire, appliquer_formulaire, enregistrer_profil,
+                                         formulaire_depuis_profil, lire_profil_brut, lister_profils, remplacer_cv,
+                                         sauvegarder_sous, utiliser_profil)
 from candidatures.preparation import (LIBELLES_PREPARATION, TITRES_PREPARATION, PreparationImpossible,
                                       TypePreparation, generateur, obtenir_preparations, preparer)
 from candidatures.suivi import (LIBELLES_ETAPE, Etape, ajouter_candidature_manuelle, changer_etape, evenements,
@@ -177,6 +180,88 @@ def creer_app(settings: Settings, generer=_DEFAUT) -> FastAPI:
         with conn() as c:
             id_ = ajouter_candidature_manuelle(c, entreprise, intitule, url, lieu, contrat, date.today())
         return RedirectResponse(f"/offre/{id_}", status_code=303)
+
+    # --- Profil ---------------------------------------------------------------------------------------
+    MESSAGES_OK = {"profil": "Profil enregistré. Il s'applique dès le prochain scan.",
+                   "cv": "CV remplacé. Claude l'utilisera pour les prochaines notes et préparations.",
+                   "sauvegarde": "Profil enregistré dans vos profils.",
+                   "change": "Profil changé. Il s'applique dès le prochain scan."}
+
+    def _exemple() -> dict:
+        chemin = settings.chemin_profil.parent / "profil.exemple.yaml"
+        return lire_profil_brut(chemin) or {"postes": []}
+
+    def _page_profil(request: Request, f: Formulaire | None = None, erreur: str | None = None,
+                     ok: str | None = None, statut: int = 200):
+        brut = lire_profil_brut(settings.chemin_profil)
+        if f is None:
+            f = formulaire_depuis_profil(brut or _exemple())
+        cv = (brut or {}).get("cv")
+        return templates.TemplateResponse(request, "profil.html", {
+            "f": f, "erreur": erreur, "ok": MESSAGES_OK.get(ok or ""), "domaines": DOMAINES,
+            "cv": Path(cv).name if cv else None, "cv_present": bool(cv and Path(cv).is_file()),
+            "profils": lister_profils(settings.chemin_profil), "existe": brut is not None}, status_code=statut)
+
+    @app.get("/profil", response_class=HTMLResponse)
+    def profil(request: Request, ok: str | None = None):
+        return _page_profil(request, ok=ok)
+
+    def _entier(v: str) -> int | None:
+        v = (v or "").strip().replace(" ", "")
+        if not v:
+            return None
+        if not v.lstrip("-").isdigit():
+            raise EditionImpossible(f"« {v} » n'est pas un nombre.")
+        return int(v)
+
+    @app.post("/profil", response_class=HTMLResponse)
+    def modifier_profil(request: Request, prenom: str = Form(""), ville: str = Form(""), code_postal: str = Form(""),
+                        rayon_km: str = Form(""), teletravail: str = Form("partiel"),
+                        contrats: list[str] = Form([]), stage_debut: str = Form(""), stage_duree: str = Form("6"),
+                        domaines: list[str] = Form([]), mots_exclus: str = Form(""), mots_cles: str = Form(""),
+                        salaire_min: str = Form(""), recherche: str = Form(""),
+                        reecrire_recherche: str = Form("")):
+        f = Formulaire(prenom=prenom, ville=ville, code_postal=code_postal, teletravail=teletravail, contrats=contrats,
+                       stage_debut=stage_debut, domaines=domaines, mots_exclus=mots_exclus, mots_cles=mots_cles,
+                       recherche=recherche, reecrire_recherche=bool(reecrire_recherche))
+        try:
+            f.rayon_km, f.salaire_min = _entier(rayon_km), _entier(salaire_min)
+            f.stage_duree = _entier(stage_duree) or 6
+            nouveau = appliquer_formulaire(lire_profil_brut(settings.chemin_profil) or _exemple(), f, _exemple())
+        except EditionImpossible as e:
+            return _page_profil(request, f, erreur=str(e), statut=400)
+        enregistrer_profil(settings.chemin_profil, nouveau)
+        return RedirectResponse("/profil?ok=profil", status_code=303)
+
+    @app.post("/profil/cv", response_class=HTMLResponse)
+    async def changer_cv(request: Request, fichier: UploadFile = File(...)):
+        contenu = await fichier.read(10 * 1024 * 1024 + 1)
+        try:
+            brut = lire_profil_brut(settings.chemin_profil)
+            if brut is None:
+                raise EditionImpossible("Enregistrez d'abord votre profil.")
+            cible = remplacer_cv(settings.chemin_profil, fichier.filename or "", contenu)
+        except EditionImpossible as e:
+            return _page_profil(request, erreur=str(e), statut=400)
+        brut["cv"] = str(cible)
+        enregistrer_profil(settings.chemin_profil, brut)
+        return RedirectResponse("/profil?ok=cv", status_code=303)
+
+    @app.post("/profil/sauvegarder", response_class=HTMLResponse)
+    def sauvegarder_profil(request: Request, nom: str = Form("")):
+        try:
+            sauvegarder_sous(settings.chemin_profil, nom)
+        except EditionImpossible as e:
+            return _page_profil(request, erreur=str(e), statut=400)
+        return RedirectResponse("/profil?ok=sauvegarde", status_code=303)
+
+    @app.post("/profil/utiliser", response_class=HTMLResponse)
+    def changer_profil(request: Request, ident: str = Form("")):
+        try:
+            utiliser_profil(settings.chemin_profil, ident)
+        except EditionImpossible as e:
+            return _page_profil(request, erreur=str(e), statut=400)
+        return RedirectResponse("/profil?ok=change", status_code=303)
 
     @app.get("/ecartees", response_class=HTMLResponse)
     def ecartees(request: Request):
